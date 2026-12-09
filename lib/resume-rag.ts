@@ -30,26 +30,68 @@ export function chunkResumeText(text: string): string[] {
   let currentWords: string[] = [];
   let currentLength = 0;
 
-  for (const word of words) {
-    const nextLength = currentLength + (currentWords.length > 0 ? 1 : 0) + word.length;
-    if (currentWords.length > 0 && nextLength > CHUNK_TARGET_CHARS) {
-      chunks.push(currentWords.join(" "));
-      const overlapWords = currentWords.slice(-OVERLAP_WORDS);
-      const overlapLength = overlapWords.join(" ").length;
-      const canKeepOverlap =
-        overlapWords.length === 0 ||
-        overlapLength + 1 + word.length <= MAX_RESUME_CHUNK_CHARS;
-      currentWords = canKeepOverlap ? overlapWords : [];
-      currentLength = currentWords.join(" ").length;
+  // Emit a chunk, hard-splitting it if it somehow exceeds the maximum size.
+  // `isValidResumeChunks` rejects any chunk longer than MAX_RESUME_CHUNK_CHARS,
+  // so every string returned here must stay within that bound.
+  const emit = (chunk: string) => {
+    for (let start = 0; start < chunk.length; start += MAX_RESUME_CHUNK_CHARS) {
+      const piece = chunk.slice(start, start + MAX_RESUME_CHUNK_CHARS);
+      if (piece.trim()) chunks.push(piece);
+    }
+  };
+
+  const flush = () => {
+    if (currentWords.length === 0) return;
+
+    emit(currentWords.join(" "));
+
+    // Carry a small overlap into the next chunk, but only if it leaves room
+    // for new content under the hard maximum.
+    let overlapWords = currentWords.slice(-OVERLAP_WORDS);
+    while (
+      overlapWords.length > 0 &&
+      overlapWords.join(" ").length > MAX_RESUME_CHUNK_CHARS - 1
+    ) {
+      overlapWords = overlapWords.slice(1);
     }
 
-    if (word.length > MAX_RESUME_CHUNK_CHARS) continue;
+    currentWords = overlapWords;
+    currentLength = currentWords.join(" ").length;
+  };
+
+  for (const word of words) {
+    // A single token longer than a whole chunk (e.g. a huge URL) is emitted on
+    // its own so it cannot push a normal chunk past the maximum size.
+    if (word.length > MAX_RESUME_CHUNK_CHARS) {
+      flush();
+      emit(word);
+      currentWords = [];
+      currentLength = 0;
+      continue;
+    }
+
+    if (currentWords.length > 0) {
+      const nextLength = currentLength + 1 + word.length;
+      if (nextLength > CHUNK_TARGET_CHARS) {
+        flush();
+
+        // If the overlap plus this word would still overflow, drop the overlap.
+        if (
+          currentWords.length > 0 &&
+          currentLength + 1 + word.length > MAX_RESUME_CHUNK_CHARS
+        ) {
+          currentWords = [];
+          currentLength = 0;
+        }
+      }
+    }
+
     currentLength += (currentWords.length > 0 ? 1 : 0) + word.length;
     currentWords.push(word);
   }
 
   if (currentWords.length > 0) {
-    chunks.push(currentWords.join(" "));
+    emit(currentWords.join(" "));
   }
 
   return chunks.slice(0, MAX_RESUME_CHUNKS);

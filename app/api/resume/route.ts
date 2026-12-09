@@ -1,5 +1,6 @@
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import {
   chunkResumeText,
   MAX_RESUME_TEXT_CHARS,
@@ -10,12 +11,16 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const RESUME_RATE_LIMIT = { name: "resume", limit: 10, windowMs: 60_000 } as const;
 
 function errorResponse(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
 export async function POST(req: Request) {
+  const limited = await rateLimit(req, RESUME_RATE_LIMIT);
+  if (!limited.success) return tooManyRequests(limited);
+
   const contentLength = Number(req.headers.get("content-length"));
   if (
     Number.isFinite(contentLength) &&
@@ -81,7 +86,7 @@ export async function POST(req: Request) {
   if (normalizedText.length > MAX_RESUME_TEXT_CHARS) {
     return errorResponse(
       "Resume text is too long. Keep it under 30,000 characters and try again.",
-      413
+      422
     );
   }
 

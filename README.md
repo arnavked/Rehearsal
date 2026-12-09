@@ -118,6 +118,17 @@ Create a `.env.local` file in the project root and add your API key:
 ANTHROPIC_API_KEY=your-key-here
 ```
 
+Optional settings:
+
+```env
+# Override the Claude model (default: claude-sonnet-5)
+ANTHROPIC_MODEL=claude-sonnet-5
+
+# Shared rate limiting via Upstash Redis REST (recommended for public deploys)
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
+
 Start the development server:
 
 ```bash
@@ -133,6 +144,13 @@ npm run build
 npm run start
 ```
 
+Run the type checker and unit tests:
+
+```bash
+npm run typecheck
+npm test
+```
+
 Keep the API key in `.env.local` or your hosting provider's environment
 settings. Do not commit it to the repository.
 
@@ -140,7 +158,9 @@ settings. Do not commit it to the repository.
 
 1. Import the GitHub repository into Vercel.
 2. Add `ANTHROPIC_API_KEY` to the project's environment variables.
-3. Deploy the project.
+3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so
+   rate limits are shared across serverless instances.
+4. Deploy the project.
 
 ## Project structure
 
@@ -151,13 +171,17 @@ settings. Do not commit it to the repository.
 | `app/api/resume/route.ts` | Extracts text from supported resume files. |
 | `lib/personas.ts` | Conversation persona and feedback instructions. |
 | `lib/resume-rag.ts` | Resume text cleanup, chunking, and keyword retrieval. |
+| `lib/rate-limit.ts` | Per-IP rate limiting for the API routes. |
+| `lib/resume-rag.test.ts` | Unit tests for chunking and retrieval. |
 
 ## Notes and current limits
 
 - Rehearsals are stateless. The app sends the transcript with each request and
   does not keep conversation history between visits.
-- The app has no sign-in or per-user usage quota. Add hosting-level rate limits
-  before opening a deployment to significant public traffic.
+- The app has no sign-in. API routes are rate limited per IP (30 chat requests
+  and 10 resume uploads per minute). The in-memory fallback only covers a
+  single instance, so configure Upstash or a hosting-level WAF rule before
+  opening a deployment to significant public traffic.
 - Resume retrieval relies on keyword overlap, so wording differences can affect
   which excerpts are selected.
 - Conversation messages and selected resume excerpts are sent to Anthropic to
