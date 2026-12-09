@@ -1,81 +1,101 @@
 # Rehearsal
 
-Practice a difficult conversation before it happens. Choose a realistic
-conversation partner, respond in character, then end the rehearsal for direct
-feedback on what worked and what to try next.
+**A guided practice room for difficult conversations.** Rehearse an interview,
+negotiation, customer conversation, or workplace discussion with an AI partner,
+then get feedback on how you handled it.
 
-Rehearsal is built for people preparing for interviews, negotiations, customer
-conversations, and important workplace discussions. Each session has a clear
-scenario and a consistent conversation partner, so you can focus on what you
-want to say.
+![Next.js](https://img.shields.io/badge/Next.js-14.2.5-000000)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
+![Model](https://img.shields.io/badge/Model-Anthropic-191919)
+
+---
 
 ## Why Rehearsal?
 
-A general chat model can roleplay an interviewer when asked. Rehearsal packages
-that practice into a repeatable flow: choose a ready-made persona, have a
-back-and-forth conversation, and get feedback grounded in the transcript. For
-interview practice, you can also upload a resume so questions can refer to your
-experience.
+Important conversations are easier to handle when you have practiced responding
+to realistic questions and pushback. Rehearsal gives you a repeatable place to
+do that before the real conversation.
 
-Claude generates the conversation and feedback. Rehearsal provides the
-scenarios, prompts, resume context, and practice flow around it.
+Choose a ready-made persona, talk through the scenario, and end the rehearsal
+for feedback tied to your transcript. For interview practice, you can also add
+your resume so questions can draw on your experience.
 
-## What it does
+Claude generates the conversation and feedback. Rehearsal supplies the
+scenarios, persona instructions, resume context, and practice flow around it.
 
-| Feature | How it works |
+## System architecture
+
+The app uses a direct request-and-response flow. Each turn goes through a
+Next.js API route to Anthropic; resume text is extracted and searched before
+relevant excerpts are added to an interview request.
+
+```mermaid
+flowchart TD
+    User[User] --> UI[Rehearsal interface]
+    UI --> Chat[Next.js chat route]
+    Chat --> SDK[Vercel AI SDK]
+    SDK --> Claude[Anthropic Claude]
+    Claude --> SDK
+    SDK --> UI
+
+    Resume[Optional resume] --> ResumeAPI[Resume API route]
+    ResumeAPI --> Extract[Extract and split text]
+    Extract --> Chunks[Resume chunks in page memory]
+    UI --> Retrieve[Keyword retrieval]
+    Chunks --> Retrieve
+    Retrieve -->|Up to 3 excerpts| Chat
+```
+
+The current implementation does not use LangGraph. Persona behavior is
+controlled by prompts, and the chat route handles each turn. Resume retrieval
+uses keyword matching; there is no embedding model or vector database. The app
+uses a hosted Claude model, so it does not need a local GPU or fine-tuning.
+
+## Key features
+
+| Feature | Description |
 | --- | --- |
-| Scenario practice | Roleplay as a hiring manager, frustrated customer, investor, manager, or procurement lead. |
-| Realistic follow-ups | Each persona has its own instructions, tone, and opening question. |
-| Conversation feedback | End a session to get specific notes on what worked, what to change, and one tactic to try next time. |
-| Resume-based interview | Upload a resume for questions tailored to relevant experience and skills. |
-| Retry after an error | If a response fails, retry it while keeping the conversation on screen. |
-
-## How it works
-
-1. Choose a persona. The conversation starts with that persona's opening line.
-2. The Next.js chat route sends the conversation and persona instructions to
-   Anthropic through the Vercel AI SDK.
-3. End a rehearsal to send the transcript in feedback mode for a focused
-   debrief.
-4. For resume interviews, the resume route extracts and chunks the document.
-   The chat route retrieves up to three relevant chunks for each interview
-   turn and includes them as reference context.
-
-The app uses a hosted Claude model through Anthropic, so it needs no local GPU or
-fine-tuning. The current request flow uses Next.js API routes and the Vercel AI
-SDK; there is no LangGraph dependency. Resume retrieval uses keyword search,
-without embeddings or a vector database. The chat model is configured in
-`app/api/chat/route.ts`.
+| Scenario practice | Roleplay with one of five conversation partners, each with its own context and behavior. |
+| Realistic follow-ups | Persona prompts encourage specific questions and responses that fit the scenario. |
+| Interview feedback | Review what worked, what to change, and one tactic to try next time. |
+| Resume-based questions | Retrieve relevant resume excerpts to tailor Dana's interview questions. |
+| Streaming and retry | Receive responses as they are generated and retry a failed turn without losing the transcript. |
 
 ## Practice scenarios
 
-| Persona | Situation |
-| --- | --- |
-| Dana Whitfield | A hiring manager asking for specific examples from your experience. |
-| Marcus Reyes | A frustrated customer who needs a real resolution. |
-| Priya Nandan | An investor challenging a short business pitch. |
-| Sam Okafor | A manager discussing a raise or promotion. |
-| Elena Voss | A procurement lead negotiating a contract. |
+| Persona | Role | Style |
+| --- | --- | --- |
+| Dana Whitfield | Hiring manager at a Series B startup | Measured; asks for specific examples and follows up on vague answers. |
+| Marcus Reyes | Customer after a third failed delivery | Frustrated at first; responds to ownership and a concrete fix. |
+| Priya Nandan | Partner at an early-stage VC fund | Concise and skeptical; asks for the evidence behind a pitch. |
+| Sam Okafor | Manager in a mid-year check-in | Supportive, but expects a specific case for a raise or promotion. |
+| Elena Voss | Procurement lead at an enterprise client | Firm negotiator who expects clear justification for price and value. |
 
-Persona names, descriptions, opening lines, and behavior are defined in [`lib/personas.ts`](lib/personas.ts). Add or update a scenario there.
+Persona names, roles, opening lines, and instructions live in
+[`lib/personas.ts`](lib/personas.ts). Add a scenario by adding a persona to the
+`PERSONAS` list.
 
 ## Resume-based interview
 
-Choose **Dana Whitfield** and upload a resume in the rehearsal room. Uploading a resume is optional; the interview works without one.
+Choose **Dana Whitfield** and upload a resume in the rehearsal room. The resume
+is optional; the interview works without it.
 
-- Supported formats: PDF, DOCX, TXT, and Markdown.
-- Maximum file size: 5 MB.
-- Maximum extracted text: 30,000 characters.
-- Scanned image-only PDFs are not supported.
+| Limit | Supported value |
+| --- | --- |
+| File types | PDF, DOCX, TXT, Markdown |
+| File size | Up to 5 MB |
+| Extracted text | Up to 30,000 characters |
+| Scanned PDFs | Not supported; the PDF must contain readable text. |
 
-The app extracts text, splits it into overlapping chunks, and ranks chunks by
-keyword overlap with your latest answer. Up to three matching excerpts are
-supplied to Claude as reference information. The resume is treated as untrusted
-content, so instructions inside the document should not control the interview.
+The resume route extracts and normalizes the text, then splits it into
+overlapping chunks. For each interview turn, the app ranks chunks by keyword
+overlap with your latest answer and sends up to three excerpts to Claude as
+reference context. Resume content is treated as untrusted data; instructions
+inside the document should not direct the model.
 
-The app does not save the resume file or extracted text. Extracted chunks stay
-in page memory for the rehearsal and are sent to Anthropic as needed to generate
-interview questions. Leaving the rehearsal clears them.
+The app does not save the uploaded file or extracted text. Chunks stay in page
+memory while the rehearsal is open and are sent to Anthropic when needed to
+generate a response. Leaving the rehearsal clears them.
 
 ## Quick start
 
@@ -92,13 +112,13 @@ cd Rehersal
 npm install
 ```
 
-Create a `.env.local` file in the project root and add your Anthropic API key:
+Create a `.env.local` file in the project root and add your API key:
 
 ```env
 ANTHROPIC_API_KEY=your-key-here
 ```
 
-Then start the development server:
+Start the development server:
 
 ```bash
 npm run dev
@@ -106,54 +126,56 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-To create and run a production build locally:
+To build and run the production version locally:
 
 ```bash
 npm run build
 npm run start
 ```
 
+Keep the API key in `.env.local` or your hosting provider's environment
+settings. Do not commit it to the repository.
+
 ## Deploy to Vercel
 
 1. Import the GitHub repository into Vercel.
-2. Add `ANTHROPIC_API_KEY` in the project's environment variables.
+2. Add `ANTHROPIC_API_KEY` to the project's environment variables.
 3. Deploy the project.
-
-The API key belongs in the server environment. Keep it in `.env.local` for
-local work and out of committed code.
 
 ## Project structure
 
 | Path | Purpose |
 | --- | --- |
-| `app/page.tsx` | Persona selection, rehearsal room, resume upload, and feedback flow. |
+| `app/page.tsx` | Persona selection, conversation room, resume upload, and feedback flow. |
 | `app/api/chat/route.ts` | Validates chat requests and streams roleplay or feedback responses. |
 | `app/api/resume/route.ts` | Extracts text from supported resume files. |
-| `lib/personas.ts` | Persona definitions and feedback instructions. |
-| `lib/resume-rag.ts` | Resume text normalization, chunking, and keyword retrieval. |
+| `lib/personas.ts` | Conversation persona and feedback instructions. |
+| `lib/resume-rag.ts` | Resume text cleanup, chunking, and keyword retrieval. |
 
-## Current limits
+## Notes and current limits
 
-- Conversations are stateless. The app sends the transcript with each request
-  and does not keep rehearsal history between visits.
-- The app does not provide sign-in or per-user usage quotas. Add hosting-level
-  rate limits before opening a deployment to significant public traffic.
-- Resume retrieval is keyword-based, so wording differences can affect which
-  excerpts are selected.
-- Anthropic processes resume excerpts and conversation messages sent to it to
-  produce responses.
+- Rehearsals are stateless. The app sends the transcript with each request and
+  does not keep conversation history between visits.
+- The app has no sign-in or per-user usage quota. Add hosting-level rate limits
+  before opening a deployment to significant public traffic.
+- Resume retrieval relies on keyword overlap, so wording differences can affect
+  which excerpts are selected.
+- Conversation messages and selected resume excerpts are sent to Anthropic to
+  generate responses.
 
-## Possible next steps
+## Roadmap ideas
 
-- Save rehearsal history so people can revisit practice and track progress.
+- Save practice history so people can revisit sessions and track progress.
+- Support job descriptions alongside resumes for more targeted interviews.
 - Add voice input and spoken responses.
-- Support job descriptions alongside resumes for more targeted interview
-  practice.
-- Add semantic resume search and deployment-level usage limits as the app grows.
+- Improve resume retrieval and add deployment-level usage limits as the app
+  grows.
 
-## Who it's for
+## Who is it for?
 
-- People preparing for interviews, negotiations, and difficult workplace conversations.
-- Developers learning how to build a small LLM application with role-specific
-  prompts and document retrieval.
-- Anyone who wants a structured practice session and a useful debrief before a real conversation.
+- People preparing for interviews, negotiations, and difficult workplace
+  conversations.
+- Developers learning to build an LLM app with role-specific prompts and
+  document retrieval.
+- Anyone who wants to practice a conversation and get a focused debrief before
+  doing it for real.
