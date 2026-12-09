@@ -92,20 +92,7 @@ cd Rehersal
 npm install
 ```
 
-Create `.env.local` from the example file:
-
-```bash
-# macOS or Linux
-cp .env.example .env.local
-```
-
-In Windows PowerShell, use:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-Edit `.env.local` and replace the placeholder with your Anthropic API key:
+Create a `.env.local` file in the project root and add your Anthropic API key:
 
 ```env
 ANTHROPIC_API_KEY=your-key-here
