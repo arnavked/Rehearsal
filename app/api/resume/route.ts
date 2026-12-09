@@ -11,7 +11,11 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const RESUME_RATE_LIMIT = { name: "resume", limit: 10, windowMs: 60_000 } as const;
+const RESUME_RATE_LIMIT = {
+  name: "resume",
+  limit: 10,
+  windowMs: 60_000,
+} as const;
 
 function errorResponse(message: string, status: number) {
   return Response.json({ error: message }, { status });
@@ -55,7 +59,9 @@ export async function POST(req: Request) {
   let text: string;
   try {
     if (extension === "pdf") {
-      const parser = new PDFParse({ data: Buffer.from(await file.arrayBuffer()) });
+      const parser = new PDFParse({
+        data: Buffer.from(await file.arrayBuffer()),
+      });
       try {
         text = (await parser.getText()).text;
       } finally {
@@ -72,7 +78,7 @@ export async function POST(req: Request) {
   } catch {
     return errorResponse(
       "Could not extract text. Check that the document is valid and try again.",
-      422
+      422,
     );
   }
 
@@ -80,13 +86,13 @@ export async function POST(req: Request) {
   if (normalizedText.length < 40) {
     return errorResponse(
       "No readable text found. Scanned image-only PDFs are not supported yet.",
-      422
+      422,
     );
   }
   if (normalizedText.length > MAX_RESUME_TEXT_CHARS) {
     return errorResponse(
       "Resume text is too long. Keep it under 30,000 characters and try again.",
-      422
+      422,
     );
   }
 

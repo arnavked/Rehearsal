@@ -7,12 +7,58 @@ const CHUNK_TARGET_CHARS = 1_500;
 const OVERLAP_WORDS = 25;
 
 const STOP_WORDS = new Set([
-  "about", "after", "again", "also", "and", "are", "been", "before",
-  "being", "but", "can", "could", "did", "does", "for", "from", "had",
-  "has", "have", "her", "him", "his", "how", "into", "its", "more",
-  "not", "our", "out", "she", "that", "the", "their", "them", "there",
-  "these", "they", "this", "those", "through", "was", "were", "what",
-  "when", "where", "which", "who", "will", "with", "would", "you", "your",
+  "about",
+  "after",
+  "again",
+  "also",
+  "and",
+  "are",
+  "been",
+  "before",
+  "being",
+  "but",
+  "can",
+  "could",
+  "did",
+  "does",
+  "for",
+  "from",
+  "had",
+  "has",
+  "have",
+  "her",
+  "him",
+  "his",
+  "how",
+  "into",
+  "its",
+  "more",
+  "not",
+  "our",
+  "out",
+  "she",
+  "that",
+  "the",
+  "their",
+  "them",
+  "there",
+  "these",
+  "they",
+  "this",
+  "those",
+  "through",
+  "was",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "who",
+  "will",
+  "with",
+  "would",
+  "you",
+  "your",
 ]);
 
 export function normalizeResumeText(text: string): string {
@@ -119,14 +165,14 @@ export function isValidResumeChunks(value: unknown): value is string[] {
 
 function tokenize(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9+#.]{2,}/g) ?? []).filter(
-    (term) => !STOP_WORDS.has(term) && !/^\d+$/.test(term)
+    (term) => !STOP_WORDS.has(term) && !/^\d+$/.test(term),
   );
 }
 
 export function retrieveResumeChunks(
   chunks: string[],
   query: string,
-  limit = 3
+  limit = 3,
 ): string[] {
   if (chunks.length === 0) return [];
 

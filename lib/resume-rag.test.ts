@@ -19,7 +19,9 @@ describe("chunkResumeText", () => {
   });
 
   it("hard-splits a single pathological token instead of emitting an oversized chunk", () => {
-    const chunks = chunkResumeText("a".repeat(MAX_RESUME_CHUNK_CHARS * 2 + 123));
+    const chunks = chunkResumeText(
+      "a".repeat(MAX_RESUME_CHUNK_CHARS * 2 + 123),
+    );
 
     expect(chunks.length).toBeGreaterThan(1);
     for (const chunk of chunks) {
@@ -51,7 +53,10 @@ describe("retrieveResumeChunks", () => {
       "I enjoy cooking pasta on weekends.",
     ];
 
-    const result = retrieveResumeChunks(chunks, "tell me about your kubernetes work");
+    const result = retrieveResumeChunks(
+      chunks,
+      "tell me about your kubernetes work",
+    );
     expect(result[0]).toContain("Kubernetes");
   });
 

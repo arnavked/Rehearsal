@@ -127,6 +127,9 @@ ANTHROPIC_MODEL=claude-sonnet-5
 # Shared rate limiting via Upstash Redis REST (recommended for public deploys)
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
+
+# Canonical URL used for social preview metadata
+NEXT_PUBLIC_SITE_URL=https://your-deployment.vercel.app
 ```
 
 Start the development server:
@@ -144,10 +147,12 @@ npm run build
 npm run start
 ```
 
-Run the type checker and unit tests:
+Run the type checker, linter, formatter check, and unit tests:
 
 ```bash
 npm run typecheck
+npm run lint
+npm run format:check
 npm test
 ```
 
@@ -160,7 +165,12 @@ settings. Do not commit it to the repository.
 2. Add `ANTHROPIC_API_KEY` to the project's environment variables.
 3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so
    rate limits are shared across serverless instances.
-4. Deploy the project.
+4. Set `NEXT_PUBLIC_SITE_URL` to the deployed URL so social previews resolve
+   correctly.
+5. Deploy the project.
+
+Every push and pull request runs type checking, linting, tests, and a production
+build through GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Project structure
 
@@ -171,8 +181,9 @@ settings. Do not commit it to the repository.
 | `app/api/resume/route.ts` | Extracts text from supported resume files. |
 | `lib/personas.ts` | Conversation persona and feedback instructions. |
 | `lib/resume-rag.ts` | Resume text cleanup, chunking, and keyword retrieval. |
+| `lib/chat-validation.ts` | Transcript shape and size validation. |
 | `lib/rate-limit.ts` | Per-IP rate limiting for the API routes. |
-| `lib/resume-rag.test.ts` | Unit tests for chunking and retrieval. |
+| `lib/*.test.ts` | Unit tests for chunking, retrieval, validation, and limits. |
 
 ## Notes and current limits
 

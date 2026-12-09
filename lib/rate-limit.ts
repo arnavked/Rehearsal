@@ -71,7 +71,7 @@ async function incrementUpstash(
   baseUrl: string,
   token: string,
   key: string,
-  ttlMs: number
+  ttlMs: number,
 ): Promise<number | null> {
   try {
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/pipeline`, {
@@ -105,7 +105,7 @@ async function incrementUpstash(
 
 export async function rateLimit(
   req: Request,
-  options: RateLimitOptions
+  options: RateLimitOptions,
 ): Promise<RateLimitResult> {
   const now = Date.now();
   const windowId = Math.floor(now / options.windowMs);
@@ -149,6 +149,6 @@ export function tooManyRequests(result: RateLimitResult): Response {
         "X-RateLimit-Remaining": String(result.remaining),
         "X-RateLimit-Reset": String(Math.ceil(result.resetAt / 1000)),
       },
-    }
+    },
   );
 }

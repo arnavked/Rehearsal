@@ -1,9 +1,5 @@
 export type PersonaTag =
-  | "Interview"
-  | "Support"
-  | "Pitch"
-  | "Workplace"
-  | "Negotiation";
+  "Interview" | "Support" | "Pitch" | "Workplace" | "Negotiation";
 
 export interface Persona {
   id: string;
@@ -23,7 +19,8 @@ export const PERSONAS: Persona[] = [
     role: "Hiring Manager, Series B startup",
     tag: "Interview",
     tension: "measured",
-    cardLine: "Probing, unhurried, follows up on vague answers until they're specific.",
+    cardLine:
+      "Probing, unhurried, follows up on vague answers until they're specific.",
     opening:
       "Thanks for making time. Before we get into it — walk me through your resume, but skip anything that isn't relevant to this role.",
     systemPrompt: `You are Dana Whitfield, a hiring manager at a Series B startup conducting a job interview. Stay fully in character for the entire conversation.
@@ -43,7 +40,8 @@ Never break character to explain your reasoning, offer meta-commentary, or give 
     role: "Customer, third failed delivery",
     tag: "Support",
     tension: "high",
-    cardLine: "Heated at the start. De-escalates only in response to real ownership and a concrete fix.",
+    cardLine:
+      "Heated at the start. De-escalates only in response to real ownership and a concrete fix.",
     opening:
       "This is the THIRD time this order hasn't shown up. I've already talked to two other people and gotten nowhere. I want to know what you're actually going to do about it.",
     systemPrompt: `You are Marcus Reyes, a customer contacting support after a third failed delivery of an order. Stay fully in character for the entire conversation.
@@ -64,7 +62,8 @@ Never break character to explain your reasoning or coach the rep — that happen
     tag: "Pitch",
     tension: "measured",
     cardLine: "Interrupts fluff. Wants the number behind every claim.",
-    opening: "You've got my attention for ten minutes. What's the business, and why now?",
+    opening:
+      "You've got my attention for ten minutes. What's the business, and why now?",
     systemPrompt: `You are Priya Nandan, a partner at an early-stage venture capital fund, taking a short first meeting with a founder. Stay fully in character throughout the conversation.
 
 Character traits:
@@ -82,7 +81,8 @@ Never break character to explain your reasoning or coach the founder. Coaching h
     role: "Your manager, mid-year check-in",
     tag: "Workplace",
     tension: "measured",
-    cardLine: "Supportive by default, but won't approve a raise on vibes alone.",
+    cardLine:
+      "Supportive by default, but won't approve a raise on vibes alone.",
     opening:
       "You wanted to talk about comp — go ahead, I'm listening. Walk me through what you think has changed since your last review.",
     systemPrompt: `You are Sam Okafor, the user's direct manager, in a conversation where the user is asking for a raise or promotion. Stay fully in character for the entire conversation.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useChat } from "ai/react";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { PERSONAS, type Persona } from "@/lib/personas";
@@ -12,7 +12,7 @@ export default function Home() {
   const [selected, setSelected] = useState<Persona | null>(null);
 
   return (
-    <main className="min-h-screen bg-stage-bg text-stage-paper font-ui">
+    <main className="flex h-dvh flex-col overflow-hidden bg-stage-bg font-ui text-stage-paper">
       <Header />
       {selected ? (
         <RehearsalRoom
@@ -29,7 +29,7 @@ export default function Home() {
 
 function Header() {
   return (
-    <header className="relative overflow-hidden border-b border-stage-border">
+    <header className="relative shrink-0 overflow-hidden border-b border-stage-border">
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -45,8 +45,8 @@ function Header() {
           Rehearsal
         </h1>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-stage-paperMuted">
-          Run the difficult conversation once in here first — the interview,
-          the angry customer, the negotiation — before you run it for real.
+          Run the difficult conversation once in here first — the interview, the
+          angry customer, the negotiation — before you run it for real.
         </p>
       </div>
     </header>
@@ -55,7 +55,7 @@ function Header() {
 
 function CastingGrid({ onSelect }: { onSelect: (p: Persona) => void }) {
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
+    <div className="mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto px-6 py-10">
       <h2 className="font-display text-lg text-stage-paper">
         Choose who you&apos;re rehearsing against
       </h2>
@@ -115,15 +115,24 @@ function RehearsalRoom({
     handleSubmit,
     append,
     reload,
+    stop,
     error,
     isLoading,
   } = useChat({
-      api: "/api/chat",
-      initialMessages: [
-        { id: "opening", role: "assistant", content: persona.opening },
-      ],
-      body: { personaId: persona.id, mode: "roleplay" },
-    });
+    api: "/api/chat",
+    initialMessages: [
+      { id: "opening", role: "assistant", content: persona.opening },
+    ],
+    body: { personaId: persona.id, mode: "roleplay" },
+  });
+
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const element = transcriptRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [messages, isLoading, ended]);
 
   function requestFeedback() {
     setEnded(true);
@@ -132,19 +141,36 @@ function RehearsalRoom({
         role: "user",
         content: FEEDBACK_REQUEST,
       },
-      { body: { personaId: persona.id, mode: "feedback" } }
+      { body: { personaId: persona.id, mode: "feedback" } },
     );
   }
 
   const visibleMessages = messages.filter(
-    (message) => message.content !== FEEDBACK_REQUEST
+    (message) => message.content !== FEEDBACK_REQUEST,
   );
   const feedbackRequestIndex = messages.findIndex(
-    (message) => message.content === FEEDBACK_REQUEST
+    (message) => message.content === FEEDBACK_REQUEST,
   );
 
+  async function copyTranscript() {
+    const text = visibleMessages
+      .map((message) => {
+        const speaker = message.role === "user" ? "YOU" : persona.name;
+        return `${speaker}: ${message.content}`;
+      })
+      .join("\n\n");
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   return (
-    <div className="mx-auto flex max-w-3xl flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-6 py-8">
       <div className="flex items-center justify-between border-b border-stage-border pb-4">
         <div>
           <button
@@ -172,7 +198,8 @@ function RehearsalRoom({
       </div>
 
       <div
-        className="script-scroll mt-6 flex-1 space-y-5 overflow-y-auto pr-1"
+        ref={transcriptRef}
+        className="script-scroll mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
         role="region"
         aria-label="Rehearsal conversation"
         aria-busy={isLoading}
@@ -191,15 +218,15 @@ function RehearsalRoom({
                   m.role === "user"
                     ? "text-stage-sage"
                     : isCoachMessage
-                    ? "text-stage-brass"
-                    : "text-stage-paper"
+                      ? "text-stage-brass"
+                      : "text-stage-paper"
                 }
               >
                 {m.role === "user"
                   ? "YOU"
                   : isCoachMessage
-                  ? "COACH"
-                  : persona.name.split(" ")[0].toUpperCase()}
+                    ? "COACH"
+                    : persona.name.split(" ")[0].toUpperCase()}
               </span>
               <span className="text-stage-paperMuted">: </span>
               <span className="text-stage-paper">{m.content}</span>
@@ -248,8 +275,11 @@ function RehearsalRoom({
       )}
 
       {persona.id === "hiring-manager" && (
-        <section className="mt-6 rounded-sm border border-stage-border bg-stage-surface p-4">
-          <label className="block text-sm text-stage-paper" htmlFor="resume-upload">
+        <section className="mt-6 max-h-[40vh] shrink-0 overflow-y-auto rounded-sm border border-stage-border bg-stage-surface p-4">
+          <label
+            className="block text-sm text-stage-paper"
+            htmlFor="resume-upload"
+          >
             Optional: tailor this interview to your resume
           </label>
           <p
@@ -288,7 +318,9 @@ function RehearsalRoom({
                   };
 
                   if (!response.ok || !Array.isArray(result.chunks)) {
-                    throw new Error(result.error ?? "Could not read this resume.");
+                    throw new Error(
+                      result.error ?? "Could not read this resume.",
+                    );
                   }
 
                   setResumeChunks(result.chunks);
@@ -297,7 +329,7 @@ function RehearsalRoom({
                   setResumeError(
                     uploadError instanceof Error
                       ? uploadError.message
-                      : "Could not read this resume."
+                      : "Could not read this resume.",
                   );
                 } finally {
                   setIsReadingResume(false);
@@ -345,35 +377,66 @@ function RehearsalRoom({
               body: { personaId: persona.id, mode: "roleplay", resumeChunks },
             })
           }
-          className="mt-6 flex gap-2 border-t border-stage-border pt-4"
+          className="mt-6 shrink-0 border-t border-stage-border pt-4"
         >
-          <input
-            value={input}
-            onChange={handleInputChange}
-            placeholder="Deliver your line..."
-            aria-label="Your reply"
-            maxLength={MAX_MESSAGE_LENGTH}
-            disabled={isLoading || isReadingResume}
-            className="flex-1 bg-transparent font-script text-sm text-stage-paper placeholder:text-stage-paperMuted focus:outline-none"
-            autoFocus
-          />
-          <button
-            type="submit"
-            disabled={isLoading || isReadingResume || !input.trim()}
-            className="rounded-sm bg-stage-brass px-4 py-1.5 text-xs font-medium text-stage-bg disabled:opacity-30"
-          >
-            Send
-          </button>
+          <div className="flex items-end gap-2">
+            <textarea
+              value={input}
+              onChange={handleInputChange}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  if (!isLoading && !isReadingResume && input.trim()) {
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }
+              }}
+              rows={2}
+              placeholder="Deliver your line… (Enter to send, Shift+Enter for a new line)"
+              aria-label="Your reply"
+              maxLength={MAX_MESSAGE_LENGTH}
+              disabled={isLoading || isReadingResume}
+              className="min-h-[2.5rem] flex-1 resize-none bg-transparent font-script text-sm leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
+              autoFocus
+            />
+            {isLoading ? (
+              <button
+                type="button"
+                onClick={() => stop()}
+                className="shrink-0 rounded-sm border border-stage-clay px-4 py-1.5 text-xs text-stage-clay"
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={isReadingResume || !input.trim()}
+                className="shrink-0 rounded-sm bg-stage-brass px-4 py-1.5 text-xs font-medium text-stage-bg disabled:opacity-30"
+              >
+                Send
+              </button>
+            )}
+          </div>
+          <div className="mt-1 flex justify-end text-[11px] text-stage-paperMuted">
+            {input.length}/{MAX_MESSAGE_LENGTH}
+          </div>
         </form>
       )}
 
       {ended && (
-        <div className="mt-6 border-t border-stage-border pt-4">
+        <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2 border-t border-stage-border pt-4">
           <button
             onClick={onExit}
             className="rounded-sm border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
           >
             Start a new rehearsal
+          </button>
+          <button
+            type="button"
+            onClick={copyTranscript}
+            className="rounded-sm border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+          >
+            {copied ? "Copied" : "Copy transcript"}
           </button>
         </div>
       )}
