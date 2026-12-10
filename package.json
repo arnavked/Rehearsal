@@ -2,6 +2,9 @@
   "name": "rehearsal",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,8 +16,9 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^1.0.0",
-    "ai": "^4.0.0",
+    "@ai-sdk/openai-compatible": "^1.0.65",
+    "@ai-sdk/react": "^2.0.300",
+    "ai": "^5.0.297",
     "mammoth": "1.12.2",
     "next": "^15.5.29",
     "pdf-parse": "2.4.5",

@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { useChat } from "ai/react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
+import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
 
 const FEEDBACK_REQUEST =
@@ -108,23 +117,35 @@ function RehearsalRoom({
   const [resumeFileName, setResumeFileName] = useState("");
   const [resumeError, setResumeError] = useState("");
   const [isReadingResume, setIsReadingResume] = useState(false);
-  const {
-    messages,
-    input,
-    handleInputChange,
-    handleSubmit,
-    append,
-    reload,
-    stop,
-    error,
-    isLoading,
-  } = useChat({
-    api: "/api/chat",
-    initialMessages: [
-      { id: "opening", role: "assistant", content: persona.opening },
-    ],
-    body: { personaId: persona.id, mode: "roleplay" },
+  const [input, setInput] = useState("");
+
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: () => ({
+          personaId: persona.id,
+          mode: "roleplay",
+          resumeChunks,
+        }),
+      }),
+    [persona.id, resumeChunks],
+  );
+
+  const initialMessages: UIMessage[] = [
+    {
+      id: "opening",
+      role: "assistant",
+      parts: [{ type: "text", text: persona.opening }],
+    },
+  ];
+
+  const { messages, sendMessage, regenerate, stop, error, status } = useChat({
+    messages: initialMessages,
+    transport,
   });
+
+  const isLoading = status === "submitted" || status === "streaming";
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -134,29 +155,35 @@ function RehearsalRoom({
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages, isLoading, ended]);
 
-  function requestFeedback() {
+  async function submitMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = input.trim();
+    if (!text || isLoading || isReadingResume) return;
+
+    setInput("");
+    await sendMessage({ text });
+  }
+
+  async function requestFeedback() {
     setEnded(true);
-    append(
-      {
-        role: "user",
-        content: FEEDBACK_REQUEST,
-      },
-      { body: { personaId: persona.id, mode: "feedback" } },
+    await sendMessage(
+      { text: FEEDBACK_REQUEST },
+      { body: { mode: "feedback" } },
     );
   }
 
   const visibleMessages = messages.filter(
-    (message) => message.content !== FEEDBACK_REQUEST,
+    (message) => getMessageText(message) !== FEEDBACK_REQUEST,
   );
   const feedbackRequestIndex = messages.findIndex(
-    (message) => message.content === FEEDBACK_REQUEST,
+    (message) => getMessageText(message) === FEEDBACK_REQUEST,
   );
 
   async function copyTranscript() {
     const text = visibleMessages
       .map((message) => {
         const speaker = message.role === "user" ? "YOU" : persona.name;
-        return `${speaker}: ${message.content}`;
+        return `${speaker}: ${getMessageText(message)}`;
       })
       .join("\n\n");
 
@@ -229,7 +256,7 @@ function RehearsalRoom({
                     : persona.name.split(" ")[0].toUpperCase()}
               </span>
               <span className="text-stage-paperMuted">: </span>
-              <span className="text-stage-paper">{m.content}</span>
+              <span className="text-stage-paper">{getMessageText(m)}</span>
             </div>
           );
         })}
@@ -255,11 +282,14 @@ function RehearsalRoom({
             {ended
               ? "Feedback failed to load. Your transcript is still here."
               : "That reply failed to send."}
+            <span className="mt-1 block text-xs text-stage-paperMuted">
+              {error.message}
+            </span>
           </span>
           <button
             type="button"
             onClick={() =>
-              reload({
+              regenerate({
                 body: {
                   personaId: persona.id,
                   mode: ended ? "feedback" : "roleplay",
@@ -287,8 +317,8 @@ function RehearsalRoom({
             className="mt-1 text-xs leading-relaxed text-stage-paperMuted"
           >
             Upload a PDF, DOCX, TXT, or Markdown file (5 MB max). Relevant
-            passages are sent to Anthropic during the interview. Rehearsal does
-            not save the file or resume text.
+            passages are sent to the configured AI provider during the
+            interview. Rehearsal does not save the file or resume text.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <input
@@ -372,17 +402,13 @@ function RehearsalRoom({
 
       {!ended && (
         <form
-          onSubmit={(e) =>
-            handleSubmit(e, {
-              body: { personaId: persona.id, mode: "roleplay", resumeChunks },
-            })
-          }
+          onSubmit={submitMessage}
           className="mt-6 shrink-0 border-t border-stage-border pt-4"
         >
           <div className="flex items-end gap-2">
             <textarea
               value={input}
-              onChange={handleInputChange}
+              onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();

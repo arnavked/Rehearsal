@@ -1,9 +1,5 @@
-import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
-
-export type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+import type { UIMessage } from "ai";
+import { MAX_MESSAGE_LENGTH } from "./chat-limits";
 
 export type ChatMode = "roleplay" | "feedback";
 
@@ -11,25 +7,40 @@ export const MAX_MESSAGES = 40;
 export const MAX_TRANSCRIPT_LENGTH = 24_000;
 export const MAX_FEEDBACK_OVERHEAD = MAX_MESSAGE_LENGTH + 256;
 
+type TextPart = { type: "text"; text: string };
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isChatMessage(value: unknown): value is ChatMessage {
-  if (!isObject(value)) return false;
-
+function isTextPart(value: unknown): value is TextPart {
   return (
-    (value.role === "user" || value.role === "assistant") &&
-    typeof value.content === "string" &&
-    value.content.trim().length > 0 &&
-    value.content.length <= MAX_MESSAGE_LENGTH
+    isObject(value) &&
+    value.type === "text" &&
+    typeof value.text === "string" &&
+    value.text.trim().length > 0
   );
 }
 
-export function isValidTranscript(
+/**
+ * Concatenates the text parts of a message. Non-text parts (files, reasoning,
+ * tool calls) are ignored so they can never reach the model prompt.
+ */
+export function getMessageText(message: Pick<UIMessage, "parts">): string {
+  return message.parts
+    .filter(isTextPart)
+    .map((part) => part.text)
+    .join("");
+}
+
+/**
+ * Validates the shape and size of a client transcript. Returns a cleaned copy
+ * that only contains text parts, or null when the transcript is unacceptable.
+ */
+export function sanitizeTranscript(
   value: unknown,
   mode: ChatMode,
-): value is ChatMessage[] {
+): UIMessage[] | null {
   const messageLimit = mode === "feedback" ? MAX_MESSAGES + 3 : MAX_MESSAGES;
   const transcriptLimit =
     mode === "feedback"
@@ -41,32 +52,68 @@ export function isValidTranscript(
     value.length === 0 ||
     value.length > messageLimit
   ) {
-    return false;
+    return null;
   }
 
+  const sanitized: UIMessage[] = [];
   let transcriptLength = 0;
+
   for (let index = 0; index < value.length; index += 1) {
     const message = value[index];
-    if (!isChatMessage(message)) return false;
+    if (!isObject(message)) return null;
 
-    // The app only supports plain text user/assistant turns. System and tool
-    // roles from a client request must never become part of the model prompt.
-    transcriptLength += message.content.length;
-    if (transcriptLength > transcriptLimit) return false;
+    // Only plain user/assistant turns are supported. System and tool roles
+    // from a client request must never become part of the model prompt.
+    if (message.role !== "user" && message.role !== "assistant") return null;
+    if (!Array.isArray(message.parts)) return null;
+
+    const text = message.parts
+      .filter(isTextPart)
+      .map((part) => part.text)
+      .join("");
+
+    // Drop empty assistant frames (e.g. an interrupted stream) but reject an
+    // empty user turn, which would produce an invalid request.
+    if (text.trim().length === 0) {
+      if (message.role === "user") return null;
+      continue;
+    }
+    if (text.length > MAX_MESSAGE_LENGTH) return null;
+
+    transcriptLength += text.length;
+    if (transcriptLength > transcriptLimit) return null;
+
+    sanitized.push({
+      id: typeof message.id === "string" ? message.id : `message-${index}`,
+      role: message.role,
+      parts: [{ type: "text", text }],
+    });
   }
 
-  return value[value.length - 1].role === "user";
+  if (sanitized.length === 0) return null;
+  if (sanitized[sanitized.length - 1].role !== "user") return null;
+
+  return sanitized;
 }
 
-export function normalizeMessages(messages: ChatMessage[]): ChatMessage[] {
-  const normalized: ChatMessage[] = [];
+/**
+ * Consecutive same-role messages are merged into a single turn so every
+ * provider receives a clean, strictly alternating transcript.
+ */
+export function normalizeMessages(messages: UIMessage[]): UIMessage[] {
+  const normalized: UIMessage[] = [];
 
   for (const message of messages) {
     const previous = normalized[normalized.length - 1];
     if (previous?.role === message.role) {
       normalized[normalized.length - 1] = {
         ...previous,
-        content: `${previous.content}\n\n${message.content}`,
+        parts: [
+          {
+            type: "text",
+            text: `${getMessageText(previous)}\n\n${getMessageText(message)}`,
+          },
+        ],
       };
     } else {
       normalized.push(message);
@@ -77,17 +124,20 @@ export function normalizeMessages(messages: ChatMessage[]): ChatMessage[] {
 }
 
 /**
- * Anthropic requires the first message in `messages` to use the user role.
- * The client seeds the transcript with the persona's spoken opening as an
- * assistant message, so move it into the system prompt instead of sending it
- * as the first turn.
+ * Providers vary on whether the first turn may be an assistant message (for
+ * example, Anthropic requires a user-first transcript). The client seeds the
+ * transcript with the persona's spoken opening as an assistant message, so move
+ * it into the system prompt instead of sending it as the first turn.
  */
-export function splitLeadingOpening(messages: ChatMessage[]): {
-  transcript: ChatMessage[];
+export function splitLeadingOpening(messages: UIMessage[]): {
+  transcript: UIMessage[];
   opening: string | null;
 } {
   if (messages[0]?.role === "assistant") {
-    return { transcript: messages.slice(1), opening: messages[0].content };
+    return {
+      transcript: messages.slice(1),
+      opening: getMessageText(messages[0]),
+    };
   }
 
   return { transcript: messages, opening: null };

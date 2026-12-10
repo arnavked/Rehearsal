@@ -6,7 +6,7 @@ then get feedback on how you handled it.
 
 ![Next.js](https://img.shields.io/badge/Next.js-15.5.29-000000)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
-![Model](https://img.shields.io/badge/Model-Anthropic-191919)
+![Model](https://img.shields.io/badge/Model-Groq%20%2F%20Gemini%20%2F%20OpenAI-412991)
 
 ---
 
@@ -20,22 +20,23 @@ Choose a ready-made persona, talk through the scenario, and end the rehearsal
 for feedback tied to your transcript. For interview practice, you can also add
 your resume so questions can draw on your experience.
 
-Claude generates the conversation and feedback. Rehearsal supplies the
-scenarios, persona instructions, resume context, and practice flow around it.
+A hosted, OpenAI-compatible model generates the conversation and feedback.
+Rehearsal supplies the scenarios, persona instructions, resume context, and
+practice flow around it.
 
 ## System architecture
 
 The app uses a direct request-and-response flow. Each turn goes through a
-Next.js API route to Anthropic; resume text is extracted and searched before
-relevant excerpts are added to an interview request.
+Next.js API route to an OpenAI-compatible endpoint; resume text is extracted and
+searched before relevant excerpts are added to an interview request.
 
 ```mermaid
 flowchart TD
     User[User] --> UI[Rehearsal interface]
     UI --> Chat[Next.js chat route]
     Chat --> SDK[Vercel AI SDK]
-    SDK --> Claude[Anthropic Claude]
-    Claude --> SDK
+    SDK --> Provider[Groq / Gemini / OpenAI]
+    Provider --> SDK
     SDK --> UI
 
     Resume[Optional resume] --> ResumeAPI[Resume API route]
@@ -49,7 +50,7 @@ flowchart TD
 The current implementation does not use LangGraph. Persona behavior is
 controlled by prompts, and the chat route handles each turn. Resume retrieval
 uses keyword matching; there is no embedding model or vector database. The app
-uses a hosted Claude model, so it does not need a local GPU or fine-tuning.
+uses a hosted model, so it does not need a local GPU or fine-tuning.
 
 ## Key features
 
@@ -89,12 +90,12 @@ is optional; the interview works without it.
 
 The resume route extracts and normalizes the text, then splits it into
 overlapping chunks. For each interview turn, the app ranks chunks by keyword
-overlap with your latest answer and sends up to three excerpts to Claude as
+overlap with your latest answer and sends up to three excerpts to the model as
 reference context. Resume content is treated as untrusted data; instructions
 inside the document should not direct the model.
 
 The app does not save the uploaded file or extracted text. Chunks stay in page
-memory while the rehearsal is open and are sent to Anthropic when needed to
+memory while the rehearsal is open and are sent to the model when needed to
 generate a response. Leaving the rehearsal clears them.
 
 ## Quick start
@@ -102,7 +103,7 @@ generate a response. Leaving the rehearsal clears them.
 ### Requirements
 
 - Node.js and npm
-- An Anthropic API key
+- A free API key from Groq (recommended), Google AI Studio, or OpenAI
 
 ### Run locally
 
@@ -115,14 +116,26 @@ npm install
 Create a `.env.local` file in the project root and add your API key:
 
 ```env
-ANTHROPIC_API_KEY=your-key-here
+# Free option: https://console.groq.com/keys
+GROQ_API_KEY=your-key-here
 ```
 
 Optional settings:
 
 ```env
-# Override the Claude model (default: claude-sonnet-5)
-ANTHROPIC_MODEL=claude-sonnet-5
+# Which provider to use when more than one key is set (groq | gemini | openai)
+AI_PROVIDER=groq
+
+# Override the model id (default depends on the provider)
+# Groq:   openai/gpt-oss-120b
+# Gemini: gemini-3.5-flash-lite
+# OpenAI: gpt-6.1-terra
+AI_MODEL=openai/gpt-oss-120b
+
+# Any other OpenAI-compatible endpoint
+# AI_BASE_URL=https://your-endpoint/v1
+# AI_API_KEY=...
+# AI_MODEL=...
 
 # Shared rate limiting via Upstash Redis REST (recommended for public deploys)
 UPSTASH_REDIS_REST_URL=
@@ -159,15 +172,28 @@ npm test
 Keep the API key in `.env.local` or your hosting provider's environment
 settings. Do not commit it to the repository.
 
-## Deploy to Vercel
+## Deploy
+
+### Vercel (recommended)
 
 1. Import the GitHub repository into Vercel.
-2. Add `ANTHROPIC_API_KEY` to the project's environment variables.
+2. Add `GROQ_API_KEY` (free) — or `GEMINI_API_KEY` / `OPENAI_API_KEY` — to the
+   project's environment variables.
 3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so
    rate limits are shared across serverless instances.
 4. Set `NEXT_PUBLIC_SITE_URL` to the deployed URL so social previews resolve
    correctly.
 5. Deploy the project.
+
+### Render
+
+A `render.yaml` blueprint is included. Create a new **Blueprint** and point it at
+this repository, then set `GROQ_API_KEY` (and optionally the Upstash values)
+when prompted. The app runs as a standard Node server (`npm run build` /
+`npm start`), so the chat route uses the Node runtime rather than Edge.
+
+For click-by-click steps, post-deploy checks, and troubleshooting, see
+[`DEPLOY.md`](./DEPLOY.md).
 
 Every push and pull request runs type checking, linting, tests, and a production
 build through GitHub Actions (`.github/workflows/ci.yml`).
@@ -183,20 +209,21 @@ build through GitHub Actions (`.github/workflows/ci.yml`).
 | `lib/resume-rag.ts` | Resume text cleanup, chunking, and keyword retrieval. |
 | `lib/chat-validation.ts` | Transcript shape and size validation. |
 | `lib/rate-limit.ts` | Per-IP rate limiting for the API routes. |
+| `lib/provider.ts` | Provider/model resolution from environment variables. |
 | `lib/*.test.ts` | Unit tests for chunking, retrieval, validation, and limits. |
 
 ## Notes and current limits
 
 - Rehearsals are stateless. The app sends the transcript with each request and
   does not keep conversation history between visits.
-- The app has no sign-in. API routes are rate limited per IP (30 chat requests
+- The app has no sign-in. API routes are rate limited per IP (20 chat requests
   and 10 resume uploads per minute). The in-memory fallback only covers a
   single instance, so configure Upstash or a hosting-level WAF rule before
   opening a deployment to significant public traffic.
 - Resume retrieval relies on keyword overlap, so wording differences can affect
   which excerpts are selected.
-- Conversation messages and selected resume excerpts are sent to Anthropic to
-  generate responses.
+- Conversation messages and selected resume excerpts are sent to the configured
+  model provider to generate responses.
 
 ## Roadmap ideas
 

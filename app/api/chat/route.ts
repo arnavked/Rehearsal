@@ -1,25 +1,25 @@
-import { anthropic } from "@ai-sdk/anthropic";
-import { streamText, type CoreMessage } from "ai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { APICallError, convertToModelMessages, streamText } from "ai";
 import {
-  isValidTranscript,
+  getMessageText,
   normalizeMessages,
+  sanitizeTranscript,
   splitLeadingOpening,
 } from "@/lib/chat-validation";
 import { getPersona, feedbackSystemPrompt } from "@/lib/personas";
+import { CONFIGURATION_HINT, resolveProvider } from "@/lib/provider";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { isValidResumeChunks, retrieveResumeChunks } from "@/lib/resume-rag";
 
-export const runtime = "edge";
-export const maxDuration = 30;
-
-// Claude Sonnet 5 is the default. It rejects non-default sampling parameters
-// (temperature/top_p/top_k) with a 400, so the request below intentionally does
-// not send temperature. Override the model with ANTHROPIC_MODEL if needed.
-const DEFAULT_MODEL_ID = "claude-sonnet-5";
+// Node runtime so the app can also be self-hosted (Render, Docker, a VPS) —
+// Next's self-hosting does not run `edge` API routes.
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_REQUEST_BYTES = 256 * 1024;
 
-const CHAT_RATE_LIMIT = { name: "chat", limit: 30, windowMs: 60_000 } as const;
+// Leave headroom under Groq's 30 rpm free-tier org limit.
+const CHAT_RATE_LIMIT = { name: "chat", limit: 20, windowMs: 60_000 } as const;
 
 function errorResponse(message: string, status: number) {
   return Response.json({ error: message }, { status });
@@ -27,6 +27,31 @@ function errorResponse(message: string, status: number) {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Turns provider failures into something a user can act on. Free tiers hit
+ * 429s and invalid keys often, so a generic message would be unhelpful.
+ */
+function describeProviderError(error: unknown): string {
+  if (APICallError.isInstance(error)) {
+    const status = error.statusCode;
+
+    if (status === 401 || status === 403) {
+      return "The AI provider rejected the API key. Check that GROQ_API_KEY (or GEMINI_API_KEY / OPENAI_API_KEY) is set correctly.";
+    }
+    if (status === 429) {
+      return "The AI provider is rate limiting requests. Wait a minute and try again.";
+    }
+    if (status === 402) {
+      return "The AI provider account is out of quota or credit.";
+    }
+    if (status !== undefined && status >= 500) {
+      return "The AI provider is temporarily unavailable. Try again shortly.";
+    }
+  }
+
+  return "The AI provider could not complete this reply. Try again.";
 }
 
 export async function POST(req: Request) {
@@ -57,7 +82,8 @@ export async function POST(req: Request) {
   if (mode !== "roleplay" && mode !== "feedback") {
     return errorResponse("Invalid conversation mode", 400);
   }
-  if (!isValidTranscript(messages, mode)) {
+  const sanitized = sanitizeTranscript(messages, mode);
+  if (!sanitized) {
     return errorResponse("Invalid or oversized conversation", 400);
   }
   if (!isValidResumeChunks(resumeChunks)) {
@@ -68,11 +94,13 @@ export async function POST(req: Request) {
   if (!persona) {
     return errorResponse("Unknown persona", 400);
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return errorResponse("Chat service is not configured", 503);
+
+  const provider = resolveProvider();
+  if (!provider) {
+    return errorResponse(CONFIGURATION_HINT, 503);
   }
 
-  const normalized = normalizeMessages(messages);
+  const normalized = normalizeMessages(sanitized);
   const { transcript, opening } = splitLeadingOpening(normalized);
   if (transcript.length === 0 || transcript[0].role !== "user") {
     return errorResponse("Conversation must start with a user message", 400);
@@ -80,12 +108,10 @@ export async function POST(req: Request) {
 
   const baseSystem =
     mode === "feedback" ? feedbackSystemPrompt(persona) : persona.systemPrompt!;
+  const lastUserText = getMessageText(transcript[transcript.length - 1]);
   const relevantResumeChunks =
     mode === "roleplay" && persona.id === "hiring-manager"
-      ? retrieveResumeChunks(
-          resumeChunks,
-          transcript[transcript.length - 1].content,
-        )
+      ? retrieveResumeChunks(resumeChunks, lastUserText)
       : [];
   const resumeContext =
     relevantResumeChunks.length > 0
@@ -108,14 +134,20 @@ export async function POST(req: Request) {
     .filter(Boolean)
     .join("\n\n");
 
-  const result = streamText({
-    model: anthropic(process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL_ID),
-    system,
-    messages: transcript as CoreMessage[],
-    // Adaptive thinking (on by default for Sonnet 5) counts toward max_tokens,
-    // so leave headroom for both the reasoning and the visible reply.
-    maxTokens: mode === "feedback" ? 4096 : 2048,
+  const client = createOpenAICompatible({
+    name: provider.name,
+    baseURL: provider.baseURL,
+    apiKey: provider.apiKey,
   });
 
-  return result.toDataStreamResponse();
+  const result = streamText({
+    model: client.chatModel(provider.model),
+    system,
+    messages: convertToModelMessages(transcript),
+    // Reasoning tokens can count toward the output limit on reasoning models,
+    // so leave headroom for both the reasoning and the visible reply.
+    maxOutputTokens: mode === "feedback" ? 4096 : 2048,
+  });
+
+  return result.toUIMessageStreamResponse({ onError: describeProviderError });
 }
