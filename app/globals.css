@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Font families supplied by the self-hosted @fontsource packages. */
+:root {
+  --font-fraunces: "Fraunces Variable", serif;
+  --font-plex-mono: "IBM Plex Mono", monospace;
+  --font-inter: "Inter Variable", sans-serif;
+}
+
 * {
   box-sizing: border-box;
 }

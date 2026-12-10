@@ -18,6 +18,9 @@
   "dependencies": {
     "@ai-sdk/openai-compatible": "^1.0.65",
     "@ai-sdk/react": "^2.0.300",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "ai": "^5.0.297",
     "mammoth": "1.12.2",
     "next": "^15.5.29",
