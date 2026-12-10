@@ -4,7 +4,7 @@
 negotiation, customer conversation, or workplace discussion with an AI partner,
 then get feedback on how you handled it.
 
-![Next.js](https://img.shields.io/badge/Next.js-14.2.5-000000)
+![Next.js](https://img.shields.io/badge/Next.js-15.5.29-000000)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
 ![Model](https://img.shields.io/badge/Model-Anthropic-191919)
 
