@@ -151,8 +151,6 @@ Start the development server:
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
-
 To build and run the production version locally:
 
 ```bash
