@@ -9,6 +9,7 @@ import {
 import { getPersona, feedbackSystemPrompt } from "@/lib/personas";
 import { CONFIGURATION_HINT, resolveProvider } from "@/lib/provider";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { readBodyLimited } from "@/lib/read-body";
 import { isValidResumeChunks, retrieveResumeChunks } from "@/lib/resume-rag";
 
 // Node runtime so the app can also be self-hosted (Render, Docker, a VPS) —
@@ -63,9 +64,15 @@ export async function POST(req: Request) {
     return errorResponse("Request is too large", 413);
   }
 
+  // Content-Length can be absent or wrong, so enforce the cap while reading.
+  const raw = await readBodyLimited(req, MAX_REQUEST_BYTES);
+  if (raw === null) {
+    return errorResponse("Request is too large", 413);
+  }
+
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return errorResponse("Invalid JSON body", 400);
   }
@@ -111,7 +118,13 @@ export async function POST(req: Request) {
 
   const baseSystem =
     mode === "feedback" ? feedbackSystemPrompt(persona) : persona.systemPrompt!;
-  const lastUserText = getMessageText(transcript[transcript.length - 1]);
+  // Use the last two user turns as the retrieval query so a short follow-up
+  // ("yes, that one") still carries the topic of the previous answer.
+  const lastUserText = transcript
+    .filter((message) => message.role === "user")
+    .slice(-2)
+    .map(getMessageText)
+    .join("\n");
   const relevantResumeChunks =
     mode === "roleplay" && persona.id === "hiring-manager"
       ? retrieveResumeChunks(resumeChunks, lastUserText)
