@@ -338,7 +338,7 @@ function RehearsalRoom({
             id="resume-help"
             className="mt-1 text-xs leading-relaxed text-stage-paperMuted"
           >
-            Upload a PDF, DOCX, TXT, or Markdown file (5 MB max). Relevant
+            Upload a PDF, DOCX, TXT, or Markdown file (4 MB max). Relevant
             passages are sent to the configured AI provider during the
             interview. Rehearsal does not save the file or resume text.
           </p>

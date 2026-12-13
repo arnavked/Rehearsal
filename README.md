@@ -84,7 +84,7 @@ is optional; the interview works without it.
 | Limit | Supported value |
 | --- | --- |
 | File types | PDF, DOCX, TXT, Markdown |
-| File size | Up to 5 MB |
+| File size | Up to 4 MB |
 | Extracted text | Up to 30,000 characters |
 | Scanned PDFs | Not supported; the PDF must contain readable text. |
 

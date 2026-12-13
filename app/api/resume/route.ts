@@ -17,7 +17,9 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5 MB before they reach the function, so
+// stay safely under that (file plus multipart overhead).
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const RESUME_RATE_LIMIT = {
   name: "resume",
   limit: 10,
@@ -37,14 +39,14 @@ export async function POST(req: Request) {
     Number.isFinite(contentLength) &&
     contentLength > MAX_FILE_BYTES + 64 * 1024
   ) {
-    return errorResponse("Resume file is too large (5 MB maximum).", 413);
+    return errorResponse("Resume file is too large (4 MB maximum).", 413);
   }
 
   // Enforce the size cap while reading; Content-Length alone can be spoofed
   // or missing (chunked uploads).
   const raw = await readBodyLimited(req, MAX_FILE_BYTES + 64 * 1024);
   if (raw === null) {
-    return errorResponse("Resume file is too large (5 MB maximum).", 413);
+    return errorResponse("Resume file is too large (4 MB maximum).", 413);
   }
 
   let formData: FormData;
@@ -64,7 +66,7 @@ export async function POST(req: Request) {
     return errorResponse("The selected file is empty.", 400);
   }
   if (file.size > MAX_FILE_BYTES) {
-    return errorResponse("Resume file is too large (5 MB maximum).", 413);
+    return errorResponse("Resume file is too large (4 MB maximum).", 413);
   }
 
   const extension = file.name.split(".").pop()?.toLowerCase();
