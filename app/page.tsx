@@ -364,10 +364,18 @@ function RehearsalRoom({
                     method: "POST",
                     body: formData,
                   });
-                  const result = (await response.json()) as {
-                    chunks?: string[];
-                    error?: string;
-                  };
+                  // A proxy or crashed function can answer with an HTML error page,
+                  // so never assume the body is JSON.
+                  let result: { chunks?: string[]; error?: string } = {};
+                  try {
+                    result = (await response.json()) as typeof result;
+                  } catch {
+                    throw new Error(
+                      response.status === 413
+                        ? "Resume file is too large for this server."
+                        : `The server could not process this resume (error ${response.status}). Try a smaller file or a DOCX/TXT version.`,
+                    );
+                  }
 
                   if (!response.ok || !Array.isArray(result.chunks)) {
                     throw new Error(

@@ -26,6 +26,10 @@ const nextConfig = {
   // Pin the tracing root to this app so a stray lockfile in a parent
   // directory does not get inferred as the workspace root.
   outputFileTracingRoot: __dirname,
+  // pdf-parse loads pdf.js workers and native canvas bindings at runtime.
+  // Bundling them breaks PDF extraction in production builds, so load them
+  // from node_modules instead.
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@napi-rs/canvas"],
   async headers() {
     return [
       {
