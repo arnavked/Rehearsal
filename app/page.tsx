@@ -119,6 +119,14 @@ function RehearsalRoom({
   const [isReadingResume, setIsReadingResume] = useState(false);
   const [input, setInput] = useState("");
 
+  // useChat creates its chat (and transport) once, so the transport must read
+  // the latest resume through a ref. Capturing `resumeChunks` directly would
+  // freeze it at its initial empty value and the resume would never be sent.
+  const resumeChunksRef = useRef<string[]>(resumeChunks);
+  useEffect(() => {
+    resumeChunksRef.current = resumeChunks;
+  }, [resumeChunks]);
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -126,10 +134,10 @@ function RehearsalRoom({
         body: () => ({
           personaId: persona.id,
           mode: "roleplay",
-          resumeChunks,
+          resumeChunks: resumeChunksRef.current,
         }),
       }),
-    [persona.id, resumeChunks],
+    [persona.id],
   );
 
   const initialMessages: UIMessage[] = [
