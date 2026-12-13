@@ -25,7 +25,7 @@ export default function Home() {
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-stage-bg font-ui text-stage-paper">
-      <Header />
+      <Header compact={selected !== null} />
       {selected ? (
         <RehearsalRoom
           key={selected.id}
@@ -39,7 +39,22 @@ export default function Home() {
   );
 }
 
-function Header() {
+function Header({ compact }: { compact: boolean }) {
+  if (compact) {
+    return (
+      <header className="shrink-0 border-b border-stage-border">
+        <div className="mx-auto flex max-w-5xl items-baseline gap-3 px-4 py-3 sm:px-6">
+          <h1 className="font-display text-xl italic text-stage-paper">
+            Rehearsal
+          </h1>
+          <p className="hidden text-xs text-stage-paperMuted sm:block">
+            before you&apos;re on stage for real
+          </p>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="relative shrink-0 overflow-hidden border-b border-stage-border">
       <div
@@ -220,20 +235,72 @@ function RehearsalRoom({
     }
   }
 
+  const resumeInputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadResume(file: File) {
+    setResumeError("");
+    setIsReadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const response = await fetch("/api/resume", {
+        method: "POST",
+        body: formData,
+      });
+
+      // A proxy or crashed function can answer with an HTML error page,
+      // so never assume the body is JSON.
+      let result: { chunks?: string[]; error?: string } = {};
+      try {
+        result = (await response.json()) as typeof result;
+      } catch {
+        throw new Error(
+          response.status === 413
+            ? "Resume file is too large for this server."
+            : `The server could not process this resume (error ${response.status}). Try a smaller file or a DOCX/TXT version.`,
+        );
+      }
+
+      if (!response.ok || !Array.isArray(result.chunks)) {
+        throw new Error(result.error ?? "Could not read this resume.");
+      }
+
+      setResumeChunks(result.chunks);
+      setResumeFileName(file.name);
+    } catch (uploadError) {
+      setResumeError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not read this resume.",
+      );
+    } finally {
+      setIsReadingResume(false);
+    }
+  }
+
+  function removeResume() {
+    setResumeChunks([]);
+    setResumeFileName("");
+    setResumeError("");
+  }
+
+  const firstName = persona.name.split(" ")[0];
+  const canAttachResume = persona.id === "hiring-manager" && !ended;
+
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-6 py-8">
-      <div className="flex items-center justify-between border-b border-stage-border pb-4">
-        <div>
+    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
+      <div className="flex items-center justify-between gap-3 pb-3">
+        <div className="min-w-0">
           <button
             onClick={onExit}
-            className="font-script text-xs text-stage-paperMuted hover:text-stage-brass"
+            className="text-xs text-stage-paperMuted transition-colors hover:text-stage-brass"
           >
-            ← choose someone else
+            ← Choose someone else
           </button>
-          <div className="mt-2 font-display text-xl text-stage-paper">
+          <div className="mt-1 truncate font-display text-lg text-stage-paper">
             {persona.name}
-            <span className="ml-2 text-sm font-normal not-italic text-stage-paperMuted">
-              — {persona.role}
+            <span className="ml-2 font-ui text-xs font-normal not-italic text-stage-paperMuted">
+              {persona.role}
             </span>
           </div>
         </div>
@@ -241,63 +308,67 @@ function RehearsalRoom({
           <button
             onClick={requestFeedback}
             disabled={isLoading || isReadingResume || messages.length < 3}
-            className="rounded-sm border border-stage-brass px-3 py-1.5 text-xs text-stage-brass transition-opacity hover:opacity-80 disabled:opacity-30"
+            className="shrink-0 rounded-md border border-stage-brass px-3 py-1.5 text-xs text-stage-brass transition-opacity hover:opacity-80 disabled:opacity-30"
           >
-            End rehearsal — get feedback
+            End &amp; get feedback
           </button>
         )}
       </div>
 
       <div
         ref={transcriptRef}
-        className="script-scroll mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
+        className="script-scroll min-h-0 flex-1 space-y-5 overflow-y-auto rounded-lg border border-stage-border bg-stage-surface/40 p-4 sm:p-5"
         role="region"
         aria-label="Rehearsal conversation"
         aria-busy={isLoading}
       >
         {visibleMessages.map((m) => {
-          const isCoachMessage = ended && coachMessageIds.has(m.id);
+          const isUser = m.role === "user";
+          const isCoach = ended && coachMessageIds.has(m.id);
+          const label = isUser ? "You" : isCoach ? "Coach" : firstName;
 
           return (
-            <div key={m.id} className="font-script text-[15px] leading-relaxed">
+            <div
+              key={m.id}
+              className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}
+            >
               <span
-                className={
-                  m.role === "user"
-                    ? "text-stage-sage"
-                    : isCoachMessage
-                      ? "text-stage-brass"
-                      : "text-stage-paper"
-                }
+                className={`px-1 text-[11px] font-medium uppercase tracking-wider ${
+                  isCoach ? "text-stage-brass" : "text-stage-paperMuted"
+                }`}
               >
-                {m.role === "user"
-                  ? "YOU"
-                  : isCoachMessage
-                    ? "COACH"
-                    : persona.name.split(" ")[0].toUpperCase()}
+                {label}
               </span>
-              <span className="text-stage-paperMuted">: </span>
-              <span className="whitespace-pre-wrap text-stage-paper">
+              <div
+                className={`max-w-[88%] whitespace-pre-wrap rounded-2xl border px-4 py-3 text-[15px] leading-relaxed text-stage-paper ${
+                  isUser
+                    ? "rounded-br-sm border-stage-sage/40 bg-stage-surfaceRaised"
+                    : isCoach
+                      ? "rounded-bl-sm border-stage-brass/50 bg-stage-brass/10"
+                      : "rounded-bl-sm border-stage-border bg-stage-surface"
+                }`}
+              >
                 {getMessageText(m)}
-              </span>
+              </div>
             </div>
           );
         })}
         {isLoading && (
           <p
-            className="font-script text-xs text-stage-paperMuted"
+            className="px-1 text-xs italic text-stage-paperMuted"
             role="status"
             aria-live="polite"
           >
             {ended
               ? "Your coach is reviewing the conversation…"
-              : `${persona.name.split(" ")[0]} is responding…`}
+              : `${firstName} is responding…`}
           </p>
         )}
       </div>
 
       {error && (
         <div
-          className="mt-4 flex items-center justify-between gap-4 border border-stage-clay p-3 text-sm text-stage-paperMuted"
+          className="mt-3 flex items-center justify-between gap-4 rounded-md border border-stage-clay p-3 text-sm text-stage-paperMuted"
           role="alert"
         >
           <span>
@@ -326,116 +397,9 @@ function RehearsalRoom({
         </div>
       )}
 
-      {persona.id === "hiring-manager" && (
-        <section className="mt-6 max-h-[40vh] shrink-0 overflow-y-auto rounded-sm border border-stage-border bg-stage-surface p-4">
-          <label
-            className="block text-sm text-stage-paper"
-            htmlFor="resume-upload"
-          >
-            Optional: tailor this interview to your resume
-          </label>
-          <p
-            id="resume-help"
-            className="mt-1 text-xs leading-relaxed text-stage-paperMuted"
-          >
-            Upload a PDF, DOCX, TXT, or Markdown file (4 MB max). Relevant
-            passages are sent to the configured AI provider during the
-            interview. Rehearsal does not save the file or resume text.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <input
-              id="resume-upload"
-              type="file"
-              accept=".pdf,.docx,.txt,.md"
-              aria-describedby="resume-help"
-              aria-label="Upload a resume"
-              disabled={isLoading || isReadingResume}
-              onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (!file) return;
-
-                setResumeError("");
-                setIsReadingResume(true);
-                try {
-                  const formData = new FormData();
-                  formData.set("file", file);
-                  const response = await fetch("/api/resume", {
-                    method: "POST",
-                    body: formData,
-                  });
-                  // A proxy or crashed function can answer with an HTML error page,
-                  // so never assume the body is JSON.
-                  let result: { chunks?: string[]; error?: string } = {};
-                  try {
-                    result = (await response.json()) as typeof result;
-                  } catch {
-                    throw new Error(
-                      response.status === 413
-                        ? "Resume file is too large for this server."
-                        : `The server could not process this resume (error ${response.status}). Try a smaller file or a DOCX/TXT version.`,
-                    );
-                  }
-
-                  if (!response.ok || !Array.isArray(result.chunks)) {
-                    throw new Error(
-                      result.error ?? "Could not read this resume.",
-                    );
-                  }
-
-                  setResumeChunks(result.chunks);
-                  setResumeFileName(file.name);
-                } catch (uploadError) {
-                  setResumeError(
-                    uploadError instanceof Error
-                      ? uploadError.message
-                      : "Could not read this resume.",
-                  );
-                } finally {
-                  setIsReadingResume(false);
-                }
-              }}
-              className="max-w-full text-xs text-stage-paperMuted file:mr-3 file:rounded-sm file:border-0 file:bg-stage-brass file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-stage-bg"
-            />
-            {resumeFileName && (
-              <>
-                <span className="text-xs text-stage-sage">
-                  Ready: {resumeFileName}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResumeChunks([]);
-                    setResumeFileName("");
-                    setResumeError("");
-                  }}
-                  disabled={isLoading || isReadingResume}
-                  className="text-xs text-stage-paperMuted underline underline-offset-2 disabled:opacity-50"
-                >
-                  Remove
-                </button>
-              </>
-            )}
-            {isReadingResume && (
-              <span className="text-xs text-stage-paperMuted" role="status">
-                Reading resume…
-              </span>
-            )}
-          </div>
-          {resumeError && (
-            <p className="mt-2 text-xs text-stage-clay" role="alert">
-              {resumeError}
-            </p>
-          )}
-        </section>
-      )}
-
       {!ended && (
-        <form
-          onSubmit={submitMessage}
-          className="mt-6 shrink-0 border-t border-stage-border pt-4"
-        >
-          <div className="flex items-end gap-2">
+        <form onSubmit={submitMessage} className="mt-3 shrink-0">
+          <div className="rounded-lg border border-stage-border bg-stage-surface transition-colors focus-within:border-stage-brass">
             <textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
@@ -448,55 +412,145 @@ function RehearsalRoom({
                 }
               }}
               rows={2}
-              placeholder="Deliver your line… (Enter to send, Shift+Enter for a new line)"
+              placeholder={`Reply to ${firstName}…`}
               aria-label="Your reply"
               maxLength={MAX_MESSAGE_LENGTH}
               disabled={isLoading || isReadingResume}
-              className="min-h-[2.5rem] flex-1 resize-none bg-transparent font-script text-sm leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
+              className="block max-h-40 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[15px] leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
               autoFocus
             />
-            {isLoading ? (
-              <button
-                type="button"
-                onClick={() => stop()}
-                className="shrink-0 rounded-sm border border-stage-clay px-4 py-1.5 text-xs text-stage-clay"
-              >
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={isReadingResume || !input.trim()}
-                className="shrink-0 rounded-sm bg-stage-brass px-4 py-1.5 text-xs font-medium text-stage-bg disabled:opacity-30"
-              >
-                Send
-              </button>
-            )}
+            <div className="flex items-center gap-2 px-3 pb-2 pt-1">
+              {canAttachResume && (
+                <>
+                  <input
+                    ref={resumeInputRef}
+                    id="resume-upload"
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md"
+                    aria-label="Upload a resume"
+                    className="sr-only"
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void uploadResume(file);
+                    }}
+                  />
+                  {resumeFileName ? (
+                    <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-surfaceRaised py-1 pl-3 pr-1 text-xs text-stage-paper">
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="h-3.5 w-3.5 shrink-0 text-stage-sage"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        <path d="M4 1.75h5.5L12.25 4.5v9.75H4z" />
+                        <path d="M9.5 1.75V4.5h2.75" />
+                      </svg>
+                      <span className="truncate" title={resumeFileName}>
+                        {resumeFileName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={removeResume}
+                        disabled={isReadingResume}
+                        aria-label={`Remove resume ${resumeFileName}`}
+                        title="Remove resume"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-paperMuted transition-colors hover:bg-stage-border hover:text-stage-paper disabled:opacity-50"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 12 12"
+                          className="h-2.5 w-2.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                        >
+                          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+                        </svg>
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => resumeInputRef.current?.click()}
+                      disabled={isLoading || isReadingResume}
+                      aria-describedby="resume-help"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-paperMuted transition-colors hover:border-stage-brass hover:text-stage-brass disabled:opacity-50"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="h-3.5 w-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M13 7.5l-4.9 4.9a3 3 0 01-4.2-4.2l5.2-5.2a2 2 0 112.8 2.8L6.8 11a1 1 0 01-1.4-1.4l4.6-4.6" />
+                      </svg>
+                      {isReadingResume ? "Reading resume…" : "Attach resume"}
+                    </button>
+                  )}
+                </>
+              )}
+              <span className="ml-auto text-[11px] tabular-nums text-stage-paperMuted">
+                {input.length}/{MAX_MESSAGE_LENGTH}
+              </span>
+              {isLoading ? (
+                <button
+                  type="button"
+                  onClick={() => stop()}
+                  className="shrink-0 rounded-md border border-stage-clay px-4 py-1.5 text-xs text-stage-clay"
+                >
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={isReadingResume || !input.trim()}
+                  className="shrink-0 rounded-md bg-stage-brass px-4 py-1.5 text-xs font-medium text-stage-bg transition-opacity hover:opacity-90 disabled:opacity-30"
+                >
+                  Send
+                </button>
+              )}
+            </div>
           </div>
-          <div className="mt-1 flex justify-between gap-4 text-[11px] text-stage-paperMuted">
-            <span>
-              Your messages are sent to the configured AI provider to write
-              replies. Rehearsal does not save them.
-            </span>
-            <span className="shrink-0">
-              {input.length}/{MAX_MESSAGE_LENGTH}
-            </span>
-          </div>
+
+          {resumeError && (
+            <p className="mt-2 text-xs text-stage-clay" role="alert">
+              {resumeError}
+            </p>
+          )}
+          <p
+            id="resume-help"
+            className="mt-2 text-[11px] leading-relaxed text-stage-paperMuted"
+          >
+            Enter to send · Shift+Enter for a new line.
+            {canAttachResume && !resumeFileName
+              ? " Resume: PDF, DOCX, TXT or Markdown, 4 MB max."
+              : ""}{" "}
+            Messages{canAttachResume ? " and resume passages" : ""} are sent to
+            the configured AI provider; Rehearsal doesn&apos;t save them.
+          </p>
         </form>
       )}
 
       {ended && (
-        <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2 border-t border-stage-border pt-4">
+        <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2">
           <button
             onClick={onExit}
-            className="rounded-sm border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
           >
             Start a new rehearsal
           </button>
           <button
             type="button"
             onClick={copyTranscript}
-            className="rounded-sm border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
           >
             {copied ? "Copied" : "Copy transcript"}
           </button>
