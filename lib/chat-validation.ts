@@ -6,6 +6,8 @@ export type ChatMode = "roleplay" | "feedback";
 export const MAX_MESSAGES = 40;
 export const MAX_TRANSCRIPT_LENGTH = 24_000;
 export const MAX_FEEDBACK_OVERHEAD = MAX_MESSAGE_LENGTH + 256;
+/** Hard cap on how many raw messages a feedback request may carry. */
+const MAX_FEEDBACK_INPUT_MESSAGES = 200;
 
 type TextPart = { type: "text"; text: string };
 
@@ -41,16 +43,20 @@ export function sanitizeTranscript(
   value: unknown,
   mode: ChatMode,
 ): UIMessage[] | null {
-  const messageLimit = mode === "feedback" ? MAX_MESSAGES + 3 : MAX_MESSAGES;
-  const transcriptLimit =
-    mode === "feedback"
-      ? MAX_TRANSCRIPT_LENGTH + MAX_FEEDBACK_OVERHEAD
-      : MAX_TRANSCRIPT_LENGTH;
+  const isFeedback = mode === "feedback";
+  const messageLimit = isFeedback ? MAX_MESSAGES + 3 : MAX_MESSAGES;
+  const transcriptLimit = isFeedback
+    ? MAX_TRANSCRIPT_LENGTH + MAX_FEEDBACK_OVERHEAD
+    : MAX_TRANSCRIPT_LENGTH;
+
+  // Feedback requests are trimmed to fit (below) instead of rejected, so a
+  // conversation that hit the roleplay limit can still be reviewed.
+  const inputLimit = isFeedback ? MAX_FEEDBACK_INPUT_MESSAGES : messageLimit;
 
   if (
     !Array.isArray(value) ||
     value.length === 0 ||
-    value.length > messageLimit
+    value.length > inputLimit
   ) {
     return null;
   }
@@ -81,7 +87,7 @@ export function sanitizeTranscript(
     if (text.length > MAX_MESSAGE_LENGTH) return null;
 
     transcriptLength += text.length;
-    if (transcriptLength > transcriptLimit) return null;
+    if (!isFeedback && transcriptLength > transcriptLimit) return null;
 
     sanitized.push({
       id: typeof message.id === "string" ? message.id : `message-${index}`,
@@ -92,6 +98,21 @@ export function sanitizeTranscript(
 
   if (sanitized.length === 0) return null;
   if (sanitized[sanitized.length - 1].role !== "user") return null;
+
+  if (isFeedback) {
+    // Drop the oldest messages until the transcript fits, always keeping the
+    // final message (the feedback request).
+    let start = 0;
+    while (
+      start < sanitized.length - 1 &&
+      (sanitized.length - start > messageLimit ||
+        transcriptLength > transcriptLimit)
+    ) {
+      transcriptLength -= getMessageText(sanitized[start]).length;
+      start += 1;
+    }
+    return sanitized.slice(start);
+  }
 
   return sanitized;
 }
