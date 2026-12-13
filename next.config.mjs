@@ -26,6 +26,20 @@ const nextConfig = {
   // Pin the tracing root to this app so a stray lockfile in a parent
   // directory does not get inferred as the workspace root.
   outputFileTracingRoot: __dirname,
+  // pdf-parse loads pdf.js workers and native canvas bindings at runtime.
+  // Bundling them breaks PDF extraction in production builds, so load them
+  // from node_modules instead.
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@napi-rs/canvas"],
+  // File tracing (used by Vercel) cannot see the files pdf.js loads
+  // dynamically at runtime, such as its worker and the native canvas binding,
+  // so include them explicitly for the resume route.
+  outputFileTracingIncludes: {
+    "/api/resume": [
+      "./node_modules/pdfjs-dist/legacy/build/**/*",
+      "./node_modules/@napi-rs/canvas/**/*",
+      "./node_modules/@napi-rs/canvas-*/**/*",
+    ],
+  },
   async headers() {
     return [
       {
