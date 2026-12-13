@@ -108,8 +108,8 @@ generate a response. Leaving the rehearsal clears them.
 ### Run locally
 
 ```bash
-git clone https://github.com/arnavked/Rehersal.git
-cd Rehersal
+git clone https://github.com/arnavked/Rehearsal.git
+cd Rehearsal
 npm install
 ```
 
@@ -136,6 +136,10 @@ AI_MODEL=openai/gpt-oss-120b
 # AI_BASE_URL=https://your-endpoint/v1
 # AI_API_KEY=...
 # AI_MODEL=...
+
+# Number of trusted proxies in front of the app. Set it when you know it so
+# per-IP rate limits ignore spoofed X-Forwarded-For values (Vercel: leave unset).
+# TRUSTED_PROXY_HOPS=1
 
 # Shared rate limiting via Upstash Redis REST (recommended for public deploys)
 UPSTASH_REDIS_REST_URL=

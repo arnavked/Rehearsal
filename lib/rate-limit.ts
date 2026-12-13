@@ -36,11 +36,34 @@ interface MemoryBucket {
 const memoryBuckets = new Map<string, MemoryBucket>();
 const MAX_MEMORY_BUCKETS = 5_000;
 
-function getClientId(req: Request): string {
+/**
+ * Picks the client IP from x-forwarded-for.
+ *
+ * Every proxy appends to that header, but the client can also send its own
+ * value, so the left-most entry is spoofable unless the platform overwrites
+ * the header (Vercel does). If you run behind a known number of proxies, set
+ * TRUSTED_PROXY_HOPS to that number: the entry that many places from the
+ * right is the address your outermost trusted proxy actually saw. When it is
+ * unset the left-most entry is used.
+ */
+export function getClientId(
+  req: Request,
+  trustedHops: string | undefined = process.env.TRUSTED_PROXY_HOPS,
+): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const entries = forwarded
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const hops = Number.parseInt(trustedHops ?? "", 10);
+
+    if (entries.length > 0) {
+      if (Number.isInteger(hops) && hops > 0) {
+        return entries[Math.max(0, entries.length - hops)];
+      }
+      return entries[0];
+    }
   }
 
   return req.headers.get("x-real-ip")?.trim() || "unknown";
@@ -51,6 +74,16 @@ function pruneMemory(now: number): void {
 
   for (const [key, bucket] of memoryBuckets) {
     if (bucket.expiresAt <= now) memoryBuckets.delete(key);
+  }
+
+  // If every bucket is still live (for example, many spoofed addresses), evict
+  // the oldest entries so the map can never grow without bound. Maps iterate
+  // in insertion order, so the first keys are the oldest.
+  let excess = memoryBuckets.size - MAX_MEMORY_BUCKETS + 1;
+  for (const key of memoryBuckets.keys()) {
+    if (excess <= 0) break;
+    memoryBuckets.delete(key);
+    excess -= 1;
   }
 }
 

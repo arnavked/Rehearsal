@@ -116,8 +116,9 @@ Never break character to explain your reasoning or coach the user — that happe
   },
 ];
 
-// Priya's and any future persona missing a systemPrompt above falls back to this
-// generic-but-still-in-character template so the array stays easy to extend.
+// Any persona without its own systemPrompt (all current ones define one) falls
+// back to this generic-but-still-in-character template so the array stays easy
+// to extend.
 function defaultSystemPrompt(p: Persona): string {
   return `You are ${p.name}, ${p.role}. Stay fully in character for the entire conversation. Character tone: ${p.cardLine} Never break character to explain your reasoning or coach the user — that happens in a separate feedback mode, not this conversation. Keep responses realistically conversational in length.`;
 }

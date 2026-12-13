@@ -14,6 +14,9 @@ import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
 
+// Identifies the hidden "end of rehearsal" message by id, so a user who happens
+// to type the same text is never mistaken for it.
+const FEEDBACK_MESSAGE_ID = "feedback-request";
 const FEEDBACK_REQUEST =
   "[The rehearsal has ended. Please drop character and give me feedback on how I handled this conversation.]";
 
@@ -175,16 +178,29 @@ function RehearsalRoom({
   async function requestFeedback() {
     setEnded(true);
     await sendMessage(
-      { text: FEEDBACK_REQUEST },
+      {
+        id: FEEDBACK_MESSAGE_ID,
+        role: "user",
+        parts: [{ type: "text", text: FEEDBACK_REQUEST }],
+      },
       { body: { mode: "feedback" } },
     );
   }
 
   const visibleMessages = messages.filter(
-    (message) => getMessageText(message) !== FEEDBACK_REQUEST,
+    (message) => message.id !== FEEDBACK_MESSAGE_ID,
   );
   const feedbackRequestIndex = messages.findIndex(
-    (message) => getMessageText(message) === FEEDBACK_REQUEST,
+    (message) => message.id === FEEDBACK_MESSAGE_ID,
+  );
+  // Assistant replies after the feedback request are the coach's.
+  const coachMessageIds = new Set(
+    feedbackRequestIndex >= 0
+      ? messages
+          .slice(feedbackRequestIndex + 1)
+          .filter((message) => message.role === "assistant")
+          .map((message) => message.id)
+      : [],
   );
 
   async function copyTranscript() {
@@ -240,11 +256,7 @@ function RehearsalRoom({
         aria-busy={isLoading}
       >
         {visibleMessages.map((m) => {
-          const isCoachMessage =
-            ended &&
-            feedbackRequestIndex >= 0 &&
-            m.role === "assistant" &&
-            messages.indexOf(m) > feedbackRequestIndex;
+          const isCoachMessage = ended && coachMessageIds.has(m.id);
 
           return (
             <div key={m.id} className="font-script text-[15px] leading-relaxed">
@@ -451,8 +463,14 @@ function RehearsalRoom({
               </button>
             )}
           </div>
-          <div className="mt-1 flex justify-end text-[11px] text-stage-paperMuted">
-            {input.length}/{MAX_MESSAGE_LENGTH}
+          <div className="mt-1 flex justify-between gap-4 text-[11px] text-stage-paperMuted">
+            <span>
+              Your messages are sent to the configured AI provider to write
+              replies. Rehearsal does not save them.
+            </span>
+            <span className="shrink-0">
+              {input.length}/{MAX_MESSAGE_LENGTH}
+            </span>
           </div>
         </form>
       )}

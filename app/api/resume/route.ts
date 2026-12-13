@@ -1,6 +1,13 @@
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import {
+  isSafeZip,
+  looksLikePdf,
+  looksLikeText,
+  looksLikeZip,
+} from "@/lib/file-checks";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { readBodyLimited } from "@/lib/read-body";
 import {
   chunkResumeText,
   MAX_RESUME_TEXT_CHARS,
@@ -33,9 +40,18 @@ export async function POST(req: Request) {
     return errorResponse("Resume file is too large (5 MB maximum).", 413);
   }
 
+  // Enforce the size cap while reading; Content-Length alone can be spoofed
+  // or missing (chunked uploads).
+  const raw = await readBodyLimited(req, MAX_FILE_BYTES + 64 * 1024);
+  if (raw === null) {
+    return errorResponse("Resume file is too large (5 MB maximum).", 413);
+  }
+
   let formData: FormData;
   try {
-    formData = await req.formData();
+    formData = await new Response(raw, {
+      headers: { "content-type": req.headers.get("content-type") ?? "" },
+    }).formData();
   } catch {
     return errorResponse("Could not read the uploaded file.", 400);
   }
@@ -56,11 +72,26 @@ export async function POST(req: Request) {
     return errorResponse("Use a PDF, DOCX, TXT, or Markdown file.", 415);
   }
 
+  // The extension is client-controlled, so check the bytes match it.
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const matchesType =
+    extension === "pdf"
+      ? looksLikePdf(bytes)
+      : extension === "docx"
+        ? looksLikeZip(bytes) && isSafeZip(bytes)
+        : looksLikeText(bytes);
+  if (!matchesType) {
+    return errorResponse(
+      "This file does not look like a valid resume of that type.",
+      415,
+    );
+  }
+
   let text: string;
   try {
     if (extension === "pdf") {
       const parser = new PDFParse({
-        data: Buffer.from(await file.arrayBuffer()),
+        data: Buffer.from(bytes),
       });
       try {
         text = (await parser.getText()).text;
@@ -69,11 +100,11 @@ export async function POST(req: Request) {
       }
     } else if (extension === "docx") {
       const result = await mammoth.extractRawText({
-        buffer: Buffer.from(await file.arrayBuffer()),
+        buffer: Buffer.from(bytes),
       });
       text = result.value;
     } else {
-      text = await file.text();
+      text = new TextDecoder().decode(bytes);
     }
   } catch {
     return errorResponse(
