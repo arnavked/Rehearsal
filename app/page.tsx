@@ -256,7 +256,9 @@ function RehearsalRoom({
                     : persona.name.split(" ")[0].toUpperCase()}
               </span>
               <span className="text-stage-paperMuted">: </span>
-              <span className="text-stage-paper">{getMessageText(m)}</span>
+              <span className="whitespace-pre-wrap text-stage-paper">
+                {getMessageText(m)}
+              </span>
             </div>
           );
         })}
