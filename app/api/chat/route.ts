@@ -91,7 +91,10 @@ export async function POST(req: Request) {
   }
   const sanitized = sanitizeTranscript(messages, mode);
   if (!sanitized) {
-    return errorResponse("Invalid or oversized conversation", 400);
+    return errorResponse(
+      "This conversation is too long to continue. End the rehearsal to get feedback.",
+      400,
+    );
   }
   if (!isValidResumeChunks(resumeChunks)) {
     return errorResponse("Invalid or oversized resume context", 400);

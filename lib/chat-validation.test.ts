@@ -146,6 +146,34 @@ describe("sanitizeTranscript", () => {
     expect(sanitizeTranscript(messages, "roleplay")).toBeNull();
     expect(sanitizeTranscript(messages, "feedback")).not.toBeNull();
   });
+
+  it("trims the oldest messages for feedback instead of rejecting", () => {
+    const chunk = "a".repeat(MAX_MESSAGE_LENGTH);
+    const messages = Array.from({ length: 11 }, (_, index) =>
+      index % 2 === 0 ? user(chunk) : assistant(chunk),
+    );
+
+    const result = sanitizeTranscript(messages, "feedback");
+    expect(result).not.toBeNull();
+    expect(result!.length).toBeLessThan(messages.length);
+    expect(result![result!.length - 1].id).toBe(messages[10].id);
+    const total = result!.reduce((n, m) => n + getMessageText(m).length, 0);
+    expect(total).toBeLessThanOrEqual(
+      MAX_TRANSCRIPT_LENGTH + MAX_MESSAGE_LENGTH + 256,
+    );
+  });
+
+  it("trims feedback transcripts that have too many messages", () => {
+    const messages = Array.from({ length: MAX_MESSAGES + 10 }, (_, index) =>
+      index % 2 === 0 ? assistant(`a${index}`) : user(`u${index}`),
+    );
+    messages.push(user("feedback please"));
+
+    const result = sanitizeTranscript(messages, "feedback");
+    expect(result).not.toBeNull();
+    expect(result!.length).toBeLessThanOrEqual(MAX_MESSAGES + 3);
+    expect(sanitizeTranscript(messages, "roleplay")).toBeNull();
+  });
 });
 
 describe("normalizeMessages", () => {
