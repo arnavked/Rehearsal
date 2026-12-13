@@ -4,7 +4,33 @@ import {
   isValidResumeChunks,
   MAX_RESUME_CHUNK_CHARS,
   retrieveResumeChunks,
+  tokenize,
 } from "./resume-rag";
+
+describe("tokenize", () => {
+  it("strips trailing punctuation but keeps c++, c# and node.js intact", () => {
+    expect(
+      tokenize("Built the checkout app. Used C++, C# and Node.js."),
+    ).toEqual(expect.arrayContaining(["app", "c++", "c#", "node.js"]));
+    expect(tokenize("shipped app.")).toEqual(["shipped", "app"]);
+  });
+
+  it("drops short filler words", () => {
+    expect(tokenize("It is my job to be in charge of it")).toEqual([
+      "job",
+      "charge",
+    ]);
+  });
+});
+
+describe("retrieveResumeChunks keyword matching", () => {
+  it("matches a sentence-final word against the same word mid-sentence", () => {
+    const chunks = ["Led payments migration at Acme", "Hobbies: climbing"];
+    expect(retrieveResumeChunks(chunks, "I owned the payments.", 1)).toEqual([
+      chunks[0],
+    ]);
+  });
+});
 
 describe("chunkResumeText", () => {
   it("keeps every chunk within the hard size limit", () => {

@@ -9,11 +9,48 @@ const OVERLAP_WORDS = 25;
 const STOP_WORDS = new Set([
   "about",
   "after",
+  "all",
+  "any",
+  "because",
+  "just",
+  "like",
+  "much",
+  "only",
+  "over",
+  "some",
+  "than",
+  "then",
+  "very",
+  "while",
+  "yes",
   "again",
   "also",
   "and",
   "are",
   "been",
+  "am",
+  "an",
+  "as",
+  "at",
+  "be",
+  "by",
+  "do",
+  "he",
+  "if",
+  "in",
+  "is",
+  "it",
+  "me",
+  "my",
+  "no",
+  "of",
+  "on",
+  "or",
+  "so",
+  "to",
+  "up",
+  "us",
+  "we",
   "before",
   "being",
   "but",
@@ -163,10 +200,21 @@ export function isValidResumeChunks(value: unknown): value is string[] {
   return true;
 }
 
-function tokenize(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9+#.]{2,}/g) ?? []).filter(
-    (term) => !STOP_WORDS.has(term) && !/^\d+$/.test(term),
-  );
+/**
+ * Lowercases text into search terms. Inner punctuation is kept so "c++",
+ * "c#" and "node.js" stay intact, but leading and trailing dots are stripped
+ * so a word at the end of a sentence ("app.") still matches "app".
+ */
+export function tokenize(text: string): string[] {
+  const terms: string[] = [];
+
+  for (const raw of text.toLowerCase().match(/[a-z0-9+#.]{2,}/g) ?? []) {
+    const term = raw.replace(/^\.+|\.+$/g, "");
+    if (term.length < 2 || STOP_WORDS.has(term) || /^\d+$/.test(term)) continue;
+    terms.push(term);
+  }
+
+  return terms;
 }
 
 export function retrieveResumeChunks(
