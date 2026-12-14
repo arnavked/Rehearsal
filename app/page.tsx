@@ -10,16 +10,114 @@ import {
 } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
+import { FEEDBACK_MESSAGE_ID, FEEDBACK_REQUEST } from "@/lib/feedback";
+import {
+  analyzeDelivery,
+  computePaceWpm,
+  countWords,
+  paceLabel,
+} from "@/lib/delivery";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
 import { useVoice } from "./use-voice";
 
-// Identifies the hidden "end of rehearsal" message by id, so a user who happens
-// to type the same text is never mistaken for it.
-const FEEDBACK_MESSAGE_ID = "feedback-request";
-const FEEDBACK_REQUEST =
-  "[The rehearsal has ended. Please drop character and give me feedback on how I handled this conversation.]";
+type RehearsalMessage = UIMessage<{ dictatedMs?: number }>;
+
+/** Length, filler and pace figures for everything the user said. */
+function computeDelivery(messages: RehearsalMessage[]) {
+  const answers = messages.filter((message) => message.role === "user");
+
+  return analyzeDelivery(
+    answers.map(getMessageText),
+    computePaceWpm(
+      answers.map((message) => ({
+        words: countWords(getMessageText(message)),
+        ms: message.metadata?.dictatedMs ?? 0,
+      })),
+    ),
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div>
+      <dt className="text-[11px] text-stage-paperMuted">{label}</dt>
+      <dd className="mt-0.5 font-display text-xl text-stage-paper">{value}</dd>
+      <dd className="mt-0.5 text-[11px] leading-snug text-stage-paperMuted">
+        {hint}
+      </dd>
+    </div>
+  );
+}
+
+function DeliveryCard({
+  stats,
+}: {
+  stats: NonNullable<ReturnType<typeof computeDelivery>>;
+}) {
+  const lengthHint =
+    stats.avgWords < 25
+      ? "On the short side"
+      : stats.avgWords > 150
+        ? "On the long side"
+        : "Comfortable length";
+  const fillerHint =
+    stats.fillerTotal === 0
+      ? "None spotted"
+      : stats.topFillers
+          .map((filler) => `"${filler.word}" ×${filler.count}`)
+          .join(", ");
+
+  return (
+    <section
+      aria-label="Delivery summary"
+      className="rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-4"
+    >
+      <h2 className="text-[11px] font-medium uppercase tracking-wider text-stage-paperMuted">
+        Your delivery
+      </h2>
+      <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat
+          label="Answers"
+          value={String(stats.answers)}
+          hint={`${stats.totalWords} words in total`}
+        />
+        <Stat
+          label="Average length"
+          value={`${stats.avgWords} words`}
+          hint={lengthHint}
+        />
+        <Stat
+          label="Filler words"
+          value={String(stats.fillerTotal)}
+          hint={fillerHint}
+        />
+        <Stat
+          label="Speaking pace"
+          value={stats.paceWpm === null ? "—" : `${stats.paceWpm} wpm`}
+          hint={
+            stats.paceWpm === null
+              ? "Dictate an answer to measure"
+              : `${paceLabel(stats.paceWpm)} (about 110–160 is typical)`
+          }
+        />
+      </dl>
+      <p className="mt-3 text-[11px] leading-relaxed text-stage-paperMuted">
+        Estimates only. Browser dictation often leaves out &ldquo;um&rdquo; and
+        &ldquo;uh&rdquo;, so filler counts can be low.
+      </p>
+    </section>
+  );
+}
 
 export default function Home() {
   const [selected, setSelected] = useState<Persona | null>(null);
@@ -148,7 +246,7 @@ function RehearsalRoom({
 
   const transport = useMemo(
     () =>
-      new DefaultChatTransport({
+      new DefaultChatTransport<RehearsalMessage>({
         api: "/api/chat",
         body: () => ({
           personaId: persona.id,
@@ -159,7 +257,7 @@ function RehearsalRoom({
     [persona.id],
   );
 
-  const initialMessages: UIMessage[] = [
+  const initialMessages: RehearsalMessage[] = [
     {
       id: "opening",
       role: "assistant",
@@ -167,10 +265,11 @@ function RehearsalRoom({
     },
   ];
 
-  const { messages, sendMessage, regenerate, stop, error, status } = useChat({
-    messages: initialMessages,
-    transport,
-  });
+  const { messages, sendMessage, regenerate, stop, error, status } =
+    useChat<RehearsalMessage>({
+      messages: initialMessages,
+      transport,
+    });
 
   const isLoading = status === "submitted" || status === "streaming";
 
@@ -183,6 +282,7 @@ function RehearsalRoom({
     voiceError,
     startListening,
     stopListening,
+    takeDictationMs,
     speak,
     stopSpeaking,
   } = useVoice({
@@ -233,7 +333,13 @@ function RehearsalRoom({
     stopListening();
     stopSpeaking();
     setInput("");
-    await sendMessage({ text });
+    // Remember how long the answer was spoken (0 when it was typed) so the
+    // end-of-rehearsal summary can estimate speaking pace.
+    const dictatedMs = takeDictationMs();
+    await sendMessage({
+      text,
+      metadata: dictatedMs > 0 ? { dictatedMs } : undefined,
+    });
   }
 
   async function requestFeedback() {
@@ -246,7 +352,12 @@ function RehearsalRoom({
         role: "user",
         parts: [{ type: "text", text: FEEDBACK_REQUEST }],
       },
-      { body: { mode: "feedback" } },
+      {
+        body: {
+          mode: "feedback",
+          paceWpm: computeDelivery(visibleMessages)?.paceWpm ?? null,
+        },
+      },
     );
   }
 
@@ -265,6 +376,8 @@ function RehearsalRoom({
           .map((message) => message.id)
       : [],
   );
+
+  const delivery = ended ? computeDelivery(visibleMessages) : null;
 
   async function copyTranscript() {
     const text = visibleMessages
@@ -401,6 +514,7 @@ function RehearsalRoom({
             </div>
           );
         })}
+        {ended && delivery && <DeliveryCard stats={delivery} />}
         {isLoading && (
           <p
             className="px-1 text-xs italic text-stage-paperMuted"
@@ -434,7 +548,12 @@ function RehearsalRoom({
                 body: {
                   personaId: persona.id,
                   mode: ended ? "feedback" : "roleplay",
-                  ...(!ended ? { resumeChunks } : {}),
+                  ...(ended
+                    ? {
+                        paceWpm:
+                          computeDelivery(visibleMessages)?.paceWpm ?? null,
+                      }
+                    : { resumeChunks }),
                 },
               })
             }

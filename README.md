@@ -60,6 +60,7 @@ uses a hosted model, so it does not need a local GPU or fine-tuning.
 | Realistic follow-ups | Persona prompts encourage specific questions and responses that fit the scenario. |
 | Interview feedback | Review what worked, what to change, and one tactic to try next time. |
 | Resume-based questions | Retrieve relevant resume excerpts to tailor Dana's interview questions. |
+| Delivery feedback | After a rehearsal, see answer length, filler words and (for dictated answers) speaking pace, and have the coach factor them in. |
 | Voice mode | Dictate your answers with the mic button and have the interviewer's replies read aloud, using your browser's built-in speech features. |
 | Streaming and retry | Receive responses as they are generated and retry a failed turn without losing the transcript. |
 
@@ -118,6 +119,23 @@ API key or server code.
 Dictation in Chrome and Edge is processed by the browser vendor's speech
 service, so audio may leave the device. Typing always works as a fallback, and
 the mic button is hidden when the browser has no speech recognition.
+
+## Delivery feedback
+
+When you end a rehearsal, a **Your delivery** card summarises how you spoke:
+
+| Metric | How it is measured |
+| --- | --- |
+| Answer length | Words per answer, averaged, with a note if answers run short or long. |
+| Filler words | "um", "uh", "like", "you know", "basically" and similar, counted from your transcript. |
+| Speaking pace | Words per minute for answers you dictated, from the first to the last speech heard. Typed answers are not measured. |
+
+The server recomputes length and filler counts from the transcript and passes
+them to the coach, which adds a single delivery note when one is clearly worth
+changing. Only the pace figure comes from the browser, and it is range-checked.
+
+These are estimates. Browser dictation often leaves out "um" and "uh", so filler
+counts can be low, and "like" is counted with a simple heuristic.
 
 ## Quick start
 
