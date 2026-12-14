@@ -20,6 +20,11 @@ import {
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
+import {
+  MAX_JOB_DESCRIPTION_CHARS,
+  normalizeJobDescription,
+} from "@/lib/job-description";
+import { SILENCE_SEND_MS, voicePhase } from "@/lib/speech";
 import { useVoice } from "./use-voice";
 
 type RehearsalMessage = UIMessage<{ dictatedMs?: number }>;
@@ -222,6 +227,183 @@ function CastingGrid({ onSelect }: { onSelect: (p: Persona) => void }) {
   );
 }
 
+const PHASE_COPY = {
+  thinking: { label: "{name} is thinking…", hint: "One moment." },
+  speaking: {
+    label: "{name} is speaking",
+    hint: "Tap the mic to skip ahead and answer now.",
+  },
+  listening: {
+    label: "Listening…",
+    hint: "Speak your answer. It is sent after about 6 seconds of silence. Tap to pause the mic.",
+  },
+  paused: { label: "Mic paused", hint: "Tap the mic to talk, or type below." },
+  "your-turn": {
+    label: "Your turn",
+    hint: "Tap the mic to talk, or type below.",
+  },
+} as const;
+
+function VoicePanel({
+  phase,
+  name,
+  micAvailable,
+  captions,
+  onCaptions,
+  canSendNow,
+  onSendNow,
+  onOrb,
+}: {
+  phase: ReturnType<typeof voicePhase>;
+  name: string;
+  micAvailable: boolean;
+  captions: boolean;
+  onCaptions: (value: boolean) => void;
+  canSendNow: boolean;
+  onSendNow: () => void;
+  onOrb: () => void;
+}) {
+  const copy = PHASE_COPY[phase];
+  const hint = micAvailable
+    ? copy.hint
+    : "Your browser can't hear you, so type your answers. Replies are still spoken.";
+  const orbStyle =
+    phase === "listening"
+      ? "animate-pulse border-stage-clay bg-stage-clay/20 text-stage-clay"
+      : phase === "speaking"
+        ? "animate-pulse border-stage-brass bg-stage-brass/15 text-stage-brass"
+        : phase === "thinking"
+          ? "animate-pulse border-stage-border text-stage-paperMuted"
+          : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass";
+
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-3">
+      <button
+        type="button"
+        onClick={onOrb}
+        disabled={phase === "thinking" || !micAvailable}
+        aria-label={
+          phase === "listening"
+            ? "Pause the microphone"
+            : phase === "speaking"
+              ? "Skip and answer now"
+              : "Start talking"
+        }
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-default ${orbStyle}`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <rect x="6" y="1.75" width="4" height="7.5" rx="2" />
+          <path d="M3.75 7.5a4.25 4.25 0 008.5 0M8 11.75v2.5" />
+        </svg>
+      </button>
+      <div className="min-w-0 flex-1" role="status" aria-live="polite">
+        <p className="text-sm text-stage-paper">
+          {copy.label.replace("{name}", name)}
+        </p>
+        <p className="text-[11px] leading-snug text-stage-paperMuted">{hint}</p>
+      </div>
+      {canSendNow && (
+        <button
+          type="button"
+          onClick={onSendNow}
+          className="shrink-0 rounded-md border border-stage-brass px-3 py-1.5 text-xs text-stage-brass hover:opacity-80"
+        >
+          Send now
+        </button>
+      )}
+      <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-stage-paperMuted">
+        <input
+          type="checkbox"
+          checked={captions}
+          onChange={(event) => onCaptions(event.target.checked)}
+          className="accent-[#C9A227]"
+        />
+        Captions
+      </label>
+    </div>
+  );
+}
+
+function JobDescriptionPanel({
+  name,
+  draft,
+  onDraft,
+  hasSaved,
+  onSave,
+  onCancel,
+  onRemove,
+}: {
+  name: string;
+  draft: string;
+  onDraft: (value: string) => void;
+  hasSaved: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <section
+      aria-label="Job description"
+      className="mt-3 shrink-0 rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-3"
+    >
+      <label htmlFor="job-description" className="text-sm text-stage-paper">
+        Job description
+      </label>
+      <p className="mt-0.5 text-[11px] leading-snug text-stage-paperMuted">
+        Paste the posting so {name} asks about the real role and the coach can
+        judge your fit. It is sent to the AI provider and not saved.
+      </p>
+      <textarea
+        id="job-description"
+        value={draft}
+        onChange={(event) => onDraft(event.target.value)}
+        maxLength={MAX_JOB_DESCRIPTION_CHARS}
+        rows={5}
+        placeholder="Paste the job description here…"
+        autoFocus
+        className="script-scroll mt-2 max-h-48 w-full resize-y rounded-md border border-stage-border bg-stage-bg/60 p-2 text-sm leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:border-stage-brass focus:outline-none"
+      />
+      <div className="mt-2 flex items-center gap-2">
+        <span className="mr-auto text-[11px] tabular-nums text-stage-paperMuted">
+          {draft.length}/{MAX_JOB_DESCRIPTION_CHARS}
+        </span>
+        {hasSaved && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs text-stage-paperMuted underline underline-offset-2 hover:text-stage-paper"
+          >
+            Remove
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-md border border-stage-border px-3 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!draft.trim()}
+          className="rounded-md bg-stage-brass px-3 py-1.5 text-xs font-medium text-stage-bg transition-opacity hover:opacity-90 disabled:opacity-30"
+        >
+          Save
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function RehearsalRoom({
   persona,
   onExit,
@@ -235,14 +417,19 @@ function RehearsalRoom({
   const [resumeError, setResumeError] = useState("");
   const [isReadingResume, setIsReadingResume] = useState(false);
   const [input, setInput] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+  const [jdDraft, setJdDraft] = useState("");
+  const [jdOpen, setJdOpen] = useState(false);
 
   // useChat creates its chat (and transport) once, so the transport must read
   // the latest resume through a ref. Capturing `resumeChunks` directly would
   // freeze it at its initial empty value and the resume would never be sent.
   const resumeChunksRef = useRef<string[]>(resumeChunks);
+  const jobDescriptionRef = useRef(jobDescription);
   useEffect(() => {
     resumeChunksRef.current = resumeChunks;
-  }, [resumeChunks]);
+    jobDescriptionRef.current = jobDescription;
+  }, [resumeChunks, jobDescription]);
 
   const transport = useMemo(
     () =>
@@ -252,6 +439,7 @@ function RehearsalRoom({
           personaId: persona.id,
           mode: "roleplay",
           resumeChunks: resumeChunksRef.current,
+          jobDescription: jobDescriptionRef.current,
         }),
       }),
     [persona.id],
@@ -273,7 +461,30 @@ function RehearsalRoom({
 
   const isLoading = status === "submitted" || status === "streaming";
 
-  const [speakerOn, setSpeakerOn] = useState(false);
+  // "chat" is typing only; "voice" is a hands-free spoken conversation.
+  const [mode, setMode] = useState<"chat" | "voice">("chat");
+  const [captions, setCaptions] = useState(false);
+  const [micPaused, setMicPaused] = useState(false);
+  const voiceMode = mode === "voice";
+
+  // Callbacks below run from timers and speech events, so they read the
+  // newest values through this ref instead of capturing stale ones.
+  const latest = useRef({ voiceMode, micPaused, ended, input });
+  useEffect(() => {
+    latest.current = { voiceMode, micPaused, ended, input };
+  });
+
+  const silenceTimerRef = useRef<number | null>(null);
+  const sendTextRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const startTurnRef = useRef<() => void>(() => {});
+
+  function clearSilenceTimer() {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }
+
   const {
     sttSupported,
     ttsSupported,
@@ -288,34 +499,76 @@ function RehearsalRoom({
   } = useVoice({
     personaId: persona.id,
     onTranscript: (text) => setInput(text.slice(0, MAX_MESSAGE_LENGTH)),
+    // In voice mode, a stretch of silence after you spoke sends the answer.
+    onHeard: () => {
+      if (!latest.current.voiceMode) return;
+      clearSilenceTimer();
+      silenceTimerRef.current = window.setTimeout(() => {
+        silenceTimerRef.current = null;
+        void sendTextRef.current(latest.current.input);
+      }, SILENCE_SEND_MS);
+    },
   });
 
-  // Read each finished interviewer reply aloud while the speaker is on.
+  useEffect(() => clearSilenceTimer, []);
+
+  // Opens the mic for your turn (voice mode, mic not paused, not finished).
+  useEffect(() => {
+    startTurnRef.current = () => {
+      const state = latest.current;
+      if (!state.voiceMode || state.micPaused || state.ended) return;
+      if (!sttSupported) return;
+      startListening(state.input);
+    };
+  });
+
+  // Voice mode: speak each finished interviewer reply, then open the mic.
   const lastSpokenIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!speakerOn || ended || status !== "ready") return;
+    if (!voiceMode || ended || status !== "ready") return;
 
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") return;
     if (lastSpokenIdRef.current === last.id) return;
 
     lastSpokenIdRef.current = last.id;
-    speak(getMessageText(last));
-  }, [speakerOn, ended, status, messages, speak]);
+    speak(getMessageText(last), () => startTurnRef.current());
+  }, [voiceMode, ended, status, messages, speak]);
 
-  function toggleSpeaker() {
-    if (speakerOn) {
-      setSpeakerOn(false);
-      stopSpeaking();
-    } else {
-      setSpeakerOn(true);
-    }
+  function switchMode(next: "chat" | "voice") {
+    if (next === mode) return;
+
+    clearSilenceTimer();
+    stopListening();
+    stopSpeaking();
+    setMicPaused(false);
+    setMode(next);
+
+    // Entering voice mode replays the latest interviewer message so you hear
+    // the question you are about to answer.
+    if (next === "voice") lastSpokenIdRef.current = null;
   }
 
-  function toggleDictation() {
-    if (listening) stopListening();
-    else startListening(input);
+  function pauseMic() {
+    clearSilenceTimer();
+    setMicPaused(true);
+    stopListening();
   }
+
+  function takeTurn() {
+    // Cut the interviewer off (if talking) and start listening right away.
+    clearSilenceTimer();
+    stopSpeaking();
+    setMicPaused(false);
+    if (sttSupported) startListening(input);
+  }
+
+  const phase = voicePhase({
+    busy: isLoading,
+    speaking,
+    listening,
+    paused: micPaused,
+  });
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -325,11 +578,11 @@ function RehearsalRoom({
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages, isLoading, ended]);
 
-  async function submitMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.trim();
+  async function sendText(raw: string) {
+    const text = raw.trim();
     if (!text || isLoading || isReadingResume) return;
 
+    clearSilenceTimer();
     stopListening();
     stopSpeaking();
     setInput("");
@@ -342,7 +595,17 @@ function RehearsalRoom({
     });
   }
 
+  useEffect(() => {
+    sendTextRef.current = sendText;
+  });
+
+  function submitMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void sendText(input);
+  }
+
   async function requestFeedback() {
+    clearSilenceTimer();
     stopListening();
     stopSpeaking();
     setEnded(true);
@@ -448,6 +711,22 @@ function RehearsalRoom({
   const firstName = persona.name.split(" ")[0];
   const canAttachResume = persona.id === "hiring-manager" && !ended;
 
+  function openJobEditor() {
+    setJdDraft(jobDescription);
+    setJdOpen(true);
+  }
+
+  function saveJobDescription() {
+    setJobDescription(normalizeJobDescription(jdDraft));
+    setJdOpen(false);
+  }
+
+  function removeJobDescription() {
+    setJobDescription("");
+    setJdDraft("");
+    setJdOpen(false);
+  }
+
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       <div className="flex items-center justify-between gap-3 pb-3">
@@ -465,6 +744,35 @@ function RehearsalRoom({
             </span>
           </div>
         </div>
+        {!ended && (
+          <div
+            role="group"
+            aria-label="Conversation mode"
+            className="inline-flex shrink-0 rounded-md border border-stage-border p-0.5 text-xs"
+          >
+            {(["chat", "voice"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={mode === option}
+                disabled={option === "voice" && !ttsSupported}
+                title={
+                  option === "voice" && !ttsSupported
+                    ? "Your browser can't play spoken replies"
+                    : undefined
+                }
+                onClick={() => switchMode(option)}
+                className={`rounded px-3 py-1 capitalize transition-colors disabled:opacity-40 ${
+                  mode === option
+                    ? "bg-stage-brass text-stage-bg"
+                    : "text-stage-paperMuted hover:text-stage-paper"
+                }`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        )}
         {!ended && (
           <button
             onClick={requestFeedback}
@@ -487,6 +795,8 @@ function RehearsalRoom({
           const isUser = m.role === "user";
           const isCoach = ended && coachMessageIds.has(m.id);
           const label = isUser ? "You" : isCoach ? "Coach" : firstName;
+          // In voice mode you listen instead of reading, unless captions are on.
+          const hideText = voiceMode && !captions && !ended && !isUser;
 
           return (
             <div
@@ -509,7 +819,13 @@ function RehearsalRoom({
                       : "rounded-bl-sm border-stage-border bg-stage-surface"
                 }`}
               >
-                {getMessageText(m)}
+                {hideText ? (
+                  <span className="italic text-stage-paperMuted">
+                    Spoken reply — turn on captions to read it
+                  </span>
+                ) : (
+                  getMessageText(m)
+                )}
               </div>
             </div>
           );
@@ -564,6 +880,34 @@ function RehearsalRoom({
         </div>
       )}
 
+      {canAttachResume && jdOpen && (
+        <JobDescriptionPanel
+          name={firstName}
+          draft={jdDraft}
+          onDraft={setJdDraft}
+          hasSaved={jobDescription.length > 0}
+          onSave={saveJobDescription}
+          onCancel={() => setJdOpen(false)}
+          onRemove={removeJobDescription}
+        />
+      )}
+
+      {!ended && voiceMode && (
+        <VoicePanel
+          phase={phase}
+          name={firstName}
+          micAvailable={sttSupported}
+          captions={captions}
+          onCaptions={setCaptions}
+          canSendNow={input.trim().length > 0 && !isLoading}
+          onSendNow={() => void sendText(input)}
+          onOrb={() => {
+            if (phase === "listening") pauseMic();
+            else if (phase !== "thinking") takeTurn();
+          }}
+        />
+      )}
+
       {!ended && (
         <form onSubmit={submitMessage} className="mt-3 shrink-0">
           <div className="rounded-lg border border-stage-border bg-stage-surface transition-colors focus-within:border-stage-brass">
@@ -573,6 +917,7 @@ function RehearsalRoom({
                 // Typing while dictating would be overwritten by the next
                 // speech result, so hand control back to the keyboard.
                 if (listening) stopListening();
+                clearSilenceTimer();
                 setInput(event.target.value);
               }}
               onKeyDown={(event) => {
@@ -584,14 +929,18 @@ function RehearsalRoom({
                 }
               }}
               rows={2}
-              placeholder={`Reply to ${firstName}…`}
+              placeholder={
+                voiceMode
+                  ? "Your words appear here as you speak…"
+                  : `Reply to ${firstName}…`
+              }
               aria-label="Your reply"
               maxLength={MAX_MESSAGE_LENGTH}
               disabled={isLoading || isReadingResume}
               className="block max-h-40 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[15px] leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
               autoFocus
             />
-            <div className="flex items-center gap-2 px-3 pb-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
               {canAttachResume && (
                 <>
                   <input
@@ -669,72 +1018,58 @@ function RehearsalRoom({
                   )}
                 </>
               )}
-              {sttSupported && (
-                <button
-                  type="button"
-                  onClick={toggleDictation}
-                  disabled={isLoading || isReadingResume}
-                  aria-pressed={listening}
-                  aria-label={
-                    listening ? "Stop dictating" : "Dictate your reply"
-                  }
-                  title={listening ? "Stop dictating" : "Dictate your reply"}
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
-                    listening
-                      ? "animate-pulse border-stage-clay bg-stage-clay/20 text-stage-clay"
-                      : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
-                  }`}
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
+              {canAttachResume &&
+                (jobDescription ? (
+                  <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-surfaceRaised py-1 pl-3 pr-1 text-xs text-stage-paper">
+                    <button
+                      type="button"
+                      onClick={openJobEditor}
+                      title="Edit job description"
+                      className="truncate hover:text-stage-brass"
+                    >
+                      Job description
+                    </button>
+                    <button
+                      type="button"
+                      onClick={removeJobDescription}
+                      aria-label="Remove job description"
+                      title="Remove job description"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-paperMuted transition-colors hover:bg-stage-border hover:text-stage-paper"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 12 12"
+                        className="h-2.5 w-2.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      >
+                        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+                      </svg>
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openJobEditor}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-paperMuted transition-colors hover:border-stage-brass hover:text-stage-brass"
                   >
-                    <rect x="6" y="1.75" width="4" height="7.5" rx="2" />
-                    <path d="M3.75 7.5a4.25 4.25 0 008.5 0M8 11.75v2.5" />
-                  </svg>
-                </button>
-              )}
-              {ttsSupported && (
-                <button
-                  type="button"
-                  onClick={toggleSpeaker}
-                  aria-pressed={speakerOn}
-                  aria-label={
-                    speakerOn ? "Turn off spoken replies" : "Read replies aloud"
-                  }
-                  title={
-                    speakerOn ? "Turn off spoken replies" : "Read replies aloud"
-                  }
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                    speakerOn
-                      ? `border-stage-brass bg-stage-brass/15 text-stage-brass ${speaking ? "animate-pulse" : ""}`
-                      : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
-                  }`}
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M2.25 6.25h2.5L8 3.5v9L4.75 9.75h-2.5z" />
-                    {speakerOn ? (
-                      <path d="M10.25 5.75a3.25 3.25 0 010 4.5M12 4a5.5 5.5 0 010 8" />
-                    ) : (
-                      <path d="M10.5 6l3 4M13.5 6l-3 4" />
-                    )}
-                  </svg>
-                </button>
-              )}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="2" y="5" width="12" height="8.25" rx="1.5" />
+                      <path d="M6 5V3.5A1 1 0 017 2.5h2a1 1 0 011 1V5" />
+                    </svg>
+                    Add job description
+                  </button>
+                ))}
               <span className="ml-auto text-[11px] tabular-nums text-stage-paperMuted">
                 {input.length}/{MAX_MESSAGE_LENGTH}
               </span>
@@ -758,15 +1093,6 @@ function RehearsalRoom({
             </div>
           </div>
 
-          {listening && (
-            <p
-              className="mt-2 text-xs text-stage-clay"
-              role="status"
-              aria-live="polite"
-            >
-              Listening… speak your answer, then press the mic again to stop.
-            </p>
-          )}
           {voiceError && (
             <p className="mt-2 text-xs text-stage-clay" role="alert">
               {voiceError}
@@ -785,8 +1111,12 @@ function RehearsalRoom({
             {canAttachResume && !resumeFileName
               ? " Resume: PDF, DOCX, TXT or Markdown, 4 MB max."
               : ""}{" "}
-            Messages{canAttachResume ? " and resume passages" : ""} are sent to
-            the configured AI provider; Rehearsal doesn&apos;t save them.
+            Messages
+            {canAttachResume
+              ? ", resume passages and the job description"
+              : ""}{" "}
+            are sent to the configured AI provider; Rehearsal doesn&apos;t save
+            them.
             {sttSupported
               ? " Dictation uses your browser's speech recognition, which may send audio to its provider."
               : ""}

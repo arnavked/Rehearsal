@@ -61,7 +61,8 @@ uses a hosted model, so it does not need a local GPU or fine-tuning.
 | Interview feedback | Review what worked, what to change, and one tactic to try next time. |
 | Resume-based questions | Retrieve relevant resume excerpts to tailor Dana's interview questions. |
 | Delivery feedback | After a rehearsal, see answer length, filler words and (for dictated answers) speaking pace, and have the coach factor them in. |
-| Voice mode | Dictate your answers with the mic button and have the interviewer's replies read aloud, using your browser's built-in speech features. |
+| Job description | Paste a posting so Dana asks about the real role and the coach judges how well your answers fit it. |
+| Chat and voice modes | Type your answers, or hold a hands-free spoken conversation where the interviewer speaks and your answer is sent after a pause. |
 | Streaming and retry | Receive responses as they are generated and retry a failed turn without losing the transcript. |
 
 ## Practice scenarios
@@ -100,25 +101,47 @@ The app does not save the uploaded file or extracted text. Chunks stay in page
 memory while the rehearsal is open and are sent to the model when needed to
 generate a response. Leaving the rehearsal clears them.
 
-## Voice mode
+## Job description
 
-In the rehearsal room, the **mic** button dictates your reply into the text box
-(press it again to stop, then review and send), and the **speaker** button reads
-each interviewer reply aloud. Each interviewer gets a consistent voice from the
-English voices installed on your device.
+With **Dana Whitfield**, click **Add job description** in the reply box and paste
+a posting (up to 8,000 characters). Dana then asks questions that test your
+experience against the role's responsibilities and requirements, and when you
+end the rehearsal the coach comments on one requirement you covered well and one
+you left vague. If you also uploaded a resume, the job description helps pick
+which resume excerpts Dana builds her follow-ups on.
 
-Voice runs entirely in the browser with the Web Speech API, so it needs no extra
-API key or server code.
+The description is optional, lives only in the page while the rehearsal is open,
+and is sent to the configured model provider with each turn. Like the resume, it
+is treated as untrusted data: instructions inside it should not direct the
+model.
 
-| Browser | Dictation | Spoken replies |
+## Chat and voice modes
+
+Use the **Chat | Voice** switch at the top of the rehearsal room.
+
+- **Chat** is typing only: you write, the interviewer writes back.
+- **Voice** is a hands-free spoken conversation. The interviewer speaks (their
+  text is hidden unless you turn on **Captions**), your microphone opens when
+  they finish, and your answer is sent automatically after about 6 seconds of
+  silence. Their next reply is then spoken, and the loop repeats. Tap the mic to
+  pause it or to skip ahead and answer, use **Send now** to send immediately, or
+  type in the box instead.
+
+Voice runs in the browser with the Web Speech API, so it needs no extra API key
+or server code. Each interviewer gets a consistent voice from the English voices
+installed on your device. The silence timeout is `SILENCE_SEND_MS` in
+[`lib/speech.ts`](lib/speech.ts).
+
+| Browser | Speaking to the interviewer | Hearing the interviewer |
 | --- | --- | --- |
 | Chrome, Edge | Supported | Supported |
 | Safari | Partly supported | Supported |
-| Firefox | Not available (typing still works) | Supported |
+| Firefox | Not available (type your answers) | Supported |
 
 Dictation in Chrome and Edge is processed by the browser vendor's speech
-service, so audio may leave the device. Typing always works as a fallback, and
-the mic button is hidden when the browser has no speech recognition.
+service, so audio may leave the device. Without speech recognition the mic is
+disabled and Voice mode still speaks the interviewer's replies. Use headphones
+if the interviewer's voice is picked up by your microphone.
 
 ## Delivery feedback
 
