@@ -20,6 +20,10 @@ import {
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
+import {
+  MAX_JOB_DESCRIPTION_CHARS,
+  normalizeJobDescription,
+} from "@/lib/job-description";
 import { SILENCE_SEND_MS, voicePhase } from "@/lib/speech";
 import { useVoice } from "./use-voice";
 
@@ -328,6 +332,78 @@ function VoicePanel({
   );
 }
 
+function JobDescriptionPanel({
+  name,
+  draft,
+  onDraft,
+  hasSaved,
+  onSave,
+  onCancel,
+  onRemove,
+}: {
+  name: string;
+  draft: string;
+  onDraft: (value: string) => void;
+  hasSaved: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <section
+      aria-label="Job description"
+      className="mt-3 shrink-0 rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-3"
+    >
+      <label htmlFor="job-description" className="text-sm text-stage-paper">
+        Job description
+      </label>
+      <p className="mt-0.5 text-[11px] leading-snug text-stage-paperMuted">
+        Paste the posting so {name} asks about the real role and the coach can
+        judge your fit. It is sent to the AI provider and not saved.
+      </p>
+      <textarea
+        id="job-description"
+        value={draft}
+        onChange={(event) => onDraft(event.target.value)}
+        maxLength={MAX_JOB_DESCRIPTION_CHARS}
+        rows={5}
+        placeholder="Paste the job description here…"
+        autoFocus
+        className="script-scroll mt-2 max-h-48 w-full resize-y rounded-md border border-stage-border bg-stage-bg/60 p-2 text-sm leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:border-stage-brass focus:outline-none"
+      />
+      <div className="mt-2 flex items-center gap-2">
+        <span className="mr-auto text-[11px] tabular-nums text-stage-paperMuted">
+          {draft.length}/{MAX_JOB_DESCRIPTION_CHARS}
+        </span>
+        {hasSaved && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs text-stage-paperMuted underline underline-offset-2 hover:text-stage-paper"
+          >
+            Remove
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-md border border-stage-border px-3 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!draft.trim()}
+          className="rounded-md bg-stage-brass px-3 py-1.5 text-xs font-medium text-stage-bg transition-opacity hover:opacity-90 disabled:opacity-30"
+        >
+          Save
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function RehearsalRoom({
   persona,
   onExit,
@@ -341,14 +417,19 @@ function RehearsalRoom({
   const [resumeError, setResumeError] = useState("");
   const [isReadingResume, setIsReadingResume] = useState(false);
   const [input, setInput] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+  const [jdDraft, setJdDraft] = useState("");
+  const [jdOpen, setJdOpen] = useState(false);
 
   // useChat creates its chat (and transport) once, so the transport must read
   // the latest resume through a ref. Capturing `resumeChunks` directly would
   // freeze it at its initial empty value and the resume would never be sent.
   const resumeChunksRef = useRef<string[]>(resumeChunks);
+  const jobDescriptionRef = useRef(jobDescription);
   useEffect(() => {
     resumeChunksRef.current = resumeChunks;
-  }, [resumeChunks]);
+    jobDescriptionRef.current = jobDescription;
+  }, [resumeChunks, jobDescription]);
 
   const transport = useMemo(
     () =>
@@ -358,6 +439,7 @@ function RehearsalRoom({
           personaId: persona.id,
           mode: "roleplay",
           resumeChunks: resumeChunksRef.current,
+          jobDescription: jobDescriptionRef.current,
         }),
       }),
     [persona.id],
@@ -629,6 +711,22 @@ function RehearsalRoom({
   const firstName = persona.name.split(" ")[0];
   const canAttachResume = persona.id === "hiring-manager" && !ended;
 
+  function openJobEditor() {
+    setJdDraft(jobDescription);
+    setJdOpen(true);
+  }
+
+  function saveJobDescription() {
+    setJobDescription(normalizeJobDescription(jdDraft));
+    setJdOpen(false);
+  }
+
+  function removeJobDescription() {
+    setJobDescription("");
+    setJdDraft("");
+    setJdOpen(false);
+  }
+
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       <div className="flex items-center justify-between gap-3 pb-3">
@@ -782,6 +880,18 @@ function RehearsalRoom({
         </div>
       )}
 
+      {canAttachResume && jdOpen && (
+        <JobDescriptionPanel
+          name={firstName}
+          draft={jdDraft}
+          onDraft={setJdDraft}
+          hasSaved={jobDescription.length > 0}
+          onSave={saveJobDescription}
+          onCancel={() => setJdOpen(false)}
+          onRemove={removeJobDescription}
+        />
+      )}
+
       {!ended && voiceMode && (
         <VoicePanel
           phase={phase}
@@ -830,7 +940,7 @@ function RehearsalRoom({
               className="block max-h-40 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[15px] leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
               autoFocus
             />
-            <div className="flex items-center gap-2 px-3 pb-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
               {canAttachResume && (
                 <>
                   <input
@@ -908,6 +1018,58 @@ function RehearsalRoom({
                   )}
                 </>
               )}
+              {canAttachResume &&
+                (jobDescription ? (
+                  <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-surfaceRaised py-1 pl-3 pr-1 text-xs text-stage-paper">
+                    <button
+                      type="button"
+                      onClick={openJobEditor}
+                      title="Edit job description"
+                      className="truncate hover:text-stage-brass"
+                    >
+                      Job description
+                    </button>
+                    <button
+                      type="button"
+                      onClick={removeJobDescription}
+                      aria-label="Remove job description"
+                      title="Remove job description"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-paperMuted transition-colors hover:bg-stage-border hover:text-stage-paper"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 12 12"
+                        className="h-2.5 w-2.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      >
+                        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+                      </svg>
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openJobEditor}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-paperMuted transition-colors hover:border-stage-brass hover:text-stage-brass"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="2" y="5" width="12" height="8.25" rx="1.5" />
+                      <path d="M6 5V3.5A1 1 0 017 2.5h2a1 1 0 011 1V5" />
+                    </svg>
+                    Add job description
+                  </button>
+                ))}
               <span className="ml-auto text-[11px] tabular-nums text-stage-paperMuted">
                 {input.length}/{MAX_MESSAGE_LENGTH}
               </span>
@@ -949,8 +1111,12 @@ function RehearsalRoom({
             {canAttachResume && !resumeFileName
               ? " Resume: PDF, DOCX, TXT or Markdown, 4 MB max."
               : ""}{" "}
-            Messages{canAttachResume ? " and resume passages" : ""} are sent to
-            the configured AI provider; Rehearsal doesn&apos;t save them.
+            Messages
+            {canAttachResume
+              ? ", resume passages and the job description"
+              : ""}{" "}
+            are sent to the configured AI provider; Rehearsal doesn&apos;t save
+            them.
             {sttSupported
               ? " Dictation uses your browser's speech recognition, which may send audio to its provider."
               : ""}
