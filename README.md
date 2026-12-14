@@ -60,6 +60,7 @@ uses a hosted model, so it does not need a local GPU or fine-tuning.
 | Realistic follow-ups | Persona prompts encourage specific questions and responses that fit the scenario. |
 | Interview feedback | Review what worked, what to change, and one tactic to try next time. |
 | Resume-based questions | Retrieve relevant resume excerpts to tailor Dana's interview questions. |
+| Voice mode | Dictate your answers with the mic button and have the interviewer's replies read aloud, using your browser's built-in speech features. |
 | Streaming and retry | Receive responses as they are generated and retry a failed turn without losing the transcript. |
 
 ## Practice scenarios
@@ -97,6 +98,26 @@ inside the document should not direct the model.
 The app does not save the uploaded file or extracted text. Chunks stay in page
 memory while the rehearsal is open and are sent to the model when needed to
 generate a response. Leaving the rehearsal clears them.
+
+## Voice mode
+
+In the rehearsal room, the **mic** button dictates your reply into the text box
+(press it again to stop, then review and send), and the **speaker** button reads
+each interviewer reply aloud. Each interviewer gets a consistent voice from the
+English voices installed on your device.
+
+Voice runs entirely in the browser with the Web Speech API, so it needs no extra
+API key or server code.
+
+| Browser | Dictation | Spoken replies |
+| --- | --- | --- |
+| Chrome, Edge | Supported | Supported |
+| Safari | Partly supported | Supported |
+| Firefox | Not available (typing still works) | Supported |
+
+Dictation in Chrome and Edge is processed by the browser vendor's speech
+service, so audio may leave the device. Typing always works as a fallback, and
+the mic button is hidden when the browser has no speech recognition.
 
 ## Quick start
 

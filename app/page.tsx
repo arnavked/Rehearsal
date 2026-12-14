@@ -13,6 +13,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat-limits";
 import { getMessageText } from "@/lib/chat-validation";
 import { PERSONAS, type Persona } from "@/lib/personas";
+import { useVoice } from "./use-voice";
 
 // Identifies the hidden "end of rehearsal" message by id, so a user who happens
 // to type the same text is never mistaken for it.
@@ -173,6 +174,49 @@ function RehearsalRoom({
 
   const isLoading = status === "submitted" || status === "streaming";
 
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const {
+    sttSupported,
+    ttsSupported,
+    listening,
+    speaking,
+    voiceError,
+    startListening,
+    stopListening,
+    speak,
+    stopSpeaking,
+  } = useVoice({
+    personaId: persona.id,
+    onTranscript: (text) => setInput(text.slice(0, MAX_MESSAGE_LENGTH)),
+  });
+
+  // Read each finished interviewer reply aloud while the speaker is on.
+  const lastSpokenIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!speakerOn || ended || status !== "ready") return;
+
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant") return;
+    if (lastSpokenIdRef.current === last.id) return;
+
+    lastSpokenIdRef.current = last.id;
+    speak(getMessageText(last));
+  }, [speakerOn, ended, status, messages, speak]);
+
+  function toggleSpeaker() {
+    if (speakerOn) {
+      setSpeakerOn(false);
+      stopSpeaking();
+    } else {
+      setSpeakerOn(true);
+    }
+  }
+
+  function toggleDictation() {
+    if (listening) stopListening();
+    else startListening(input);
+  }
+
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -186,11 +230,15 @@ function RehearsalRoom({
     const text = input.trim();
     if (!text || isLoading || isReadingResume) return;
 
+    stopListening();
+    stopSpeaking();
     setInput("");
     await sendMessage({ text });
   }
 
   async function requestFeedback() {
+    stopListening();
+    stopSpeaking();
     setEnded(true);
     await sendMessage(
       {
@@ -402,7 +450,12 @@ function RehearsalRoom({
           <div className="rounded-lg border border-stage-border bg-stage-surface transition-colors focus-within:border-stage-brass">
             <textarea
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                // Typing while dictating would be overwritten by the next
+                // speech result, so hand control back to the keyboard.
+                if (listening) stopListening();
+                setInput(event.target.value);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
@@ -497,6 +550,72 @@ function RehearsalRoom({
                   )}
                 </>
               )}
+              {sttSupported && (
+                <button
+                  type="button"
+                  onClick={toggleDictation}
+                  disabled={isLoading || isReadingResume}
+                  aria-pressed={listening}
+                  aria-label={
+                    listening ? "Stop dictating" : "Dictate your reply"
+                  }
+                  title={listening ? "Stop dictating" : "Dictate your reply"}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
+                    listening
+                      ? "animate-pulse border-stage-clay bg-stage-clay/20 text-stage-clay"
+                      : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+                  }`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  >
+                    <rect x="6" y="1.75" width="4" height="7.5" rx="2" />
+                    <path d="M3.75 7.5a4.25 4.25 0 008.5 0M8 11.75v2.5" />
+                  </svg>
+                </button>
+              )}
+              {ttsSupported && (
+                <button
+                  type="button"
+                  onClick={toggleSpeaker}
+                  aria-pressed={speakerOn}
+                  aria-label={
+                    speakerOn ? "Turn off spoken replies" : "Read replies aloud"
+                  }
+                  title={
+                    speakerOn ? "Turn off spoken replies" : "Read replies aloud"
+                  }
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    speakerOn
+                      ? `border-stage-brass bg-stage-brass/15 text-stage-brass ${speaking ? "animate-pulse" : ""}`
+                      : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+                  }`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2.25 6.25h2.5L8 3.5v9L4.75 9.75h-2.5z" />
+                    {speakerOn ? (
+                      <path d="M10.25 5.75a3.25 3.25 0 010 4.5M12 4a5.5 5.5 0 010 8" />
+                    ) : (
+                      <path d="M10.5 6l3 4M13.5 6l-3 4" />
+                    )}
+                  </svg>
+                </button>
+              )}
               <span className="ml-auto text-[11px] tabular-nums text-stage-paperMuted">
                 {input.length}/{MAX_MESSAGE_LENGTH}
               </span>
@@ -520,6 +639,20 @@ function RehearsalRoom({
             </div>
           </div>
 
+          {listening && (
+            <p
+              className="mt-2 text-xs text-stage-clay"
+              role="status"
+              aria-live="polite"
+            >
+              Listening… speak your answer, then press the mic again to stop.
+            </p>
+          )}
+          {voiceError && (
+            <p className="mt-2 text-xs text-stage-clay" role="alert">
+              {voiceError}
+            </p>
+          )}
           {resumeError && (
             <p className="mt-2 text-xs text-stage-clay" role="alert">
               {resumeError}
@@ -535,6 +668,9 @@ function RehearsalRoom({
               : ""}{" "}
             Messages{canAttachResume ? " and resume passages" : ""} are sent to
             the configured AI provider; Rehearsal doesn&apos;t save them.
+            {sttSupported
+              ? " Dictation uses your browser's speech recognition, which may send audio to its provider."
+              : ""}
           </p>
         </form>
       )}
