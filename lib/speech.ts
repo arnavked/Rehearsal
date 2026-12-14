@@ -102,3 +102,26 @@ export function joinTranscript(base: string, addition: string): string {
   if (!right) return left;
   return `${left} ${right}`;
 }
+
+/** How long you can stay silent in voice mode before your answer is sent. */
+export const SILENCE_SEND_MS = 6_000;
+
+export type VoicePhase =
+  "thinking" | "speaking" | "listening" | "paused" | "your-turn";
+
+/**
+ * Where a voice conversation is right now, in priority order: waiting on the
+ * interviewer, the interviewer talking, you talking, or idle (mic paused or
+ * unavailable).
+ */
+export function voicePhase(state: {
+  busy: boolean;
+  speaking: boolean;
+  listening: boolean;
+  paused: boolean;
+}): VoicePhase {
+  if (state.busy) return "thinking";
+  if (state.speaking) return "speaking";
+  if (state.listening) return "listening";
+  return state.paused ? "paused" : "your-turn";
+}

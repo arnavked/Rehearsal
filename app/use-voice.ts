@@ -51,6 +51,8 @@ interface UseVoiceOptions {
   personaId: string;
   /** Called with the full text for the reply box while dictating. */
   onTranscript: (text: string) => void;
+  /** Called every time speech is detected (used to time out silence). */
+  onHeard?: () => void;
 }
 
 /**
@@ -58,7 +60,11 @@ interface UseVoiceOptions {
  * (text-to-speech). Both are optional; callers should check the *Supported
  * flags and keep typing available.
  */
-export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
+export function useVoice({
+  personaId,
+  onTranscript,
+  onHeard,
+}: UseVoiceOptions) {
   const [sttSupported, setSttSupported] = useState(false);
   const [ttsSupported, setTtsSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -77,9 +83,11 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
   const lastHeardRef = useRef<number | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const onTranscriptRef = useRef(onTranscript);
+  const onHeardRef = useRef(onHeard);
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
+    onHeardRef.current = onHeard;
   });
 
   useEffect(() => {
@@ -109,11 +117,15 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
   }, []);
 
   const speak = useCallback(
-    (text: string) => {
-      if (!("speechSynthesis" in window)) return;
-
+    (text: string, onDone?: () => void) => {
       const chunks = splitForSpeech(cleanForSpeech(text));
-      if (chunks.length === 0) return;
+
+      // Nothing to say (or no speech engine): finish straight away so callers
+      // that chain on completion, like the hands-free loop, never stall.
+      if (!("speechSynthesis" in window) || chunks.length === 0) {
+        onDone?.();
+        return;
+      }
 
       const synth = window.speechSynthesis;
       synth.cancel();
@@ -135,11 +147,19 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
           };
         }
         if (index === chunks.length - 1) {
-          const done = () => {
-            if (token === speakTokenRef.current) setSpeaking(false);
+          const finish = () => {
+            if (token !== speakTokenRef.current) return;
+            setSpeaking(false);
+            onDone?.();
           };
-          utterance.onend = done;
-          utterance.onerror = done;
+          utterance.onend = finish;
+          utterance.onerror = (event) => {
+            // "canceled" / "interrupted" mean we stopped it on purpose.
+            if (event.error === "canceled" || event.error === "interrupted") {
+              return;
+            }
+            finish();
+          };
         }
 
         synth.speak(utterance);
@@ -193,6 +213,8 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
         const now = performance.now();
         firstHeardRef.current ??= now;
         lastHeardRef.current = now;
+
+        onHeardRef.current?.();
 
         sessionFinalsRef.current = finals;
         onTranscriptRef.current(

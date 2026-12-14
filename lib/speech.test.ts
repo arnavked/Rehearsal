@@ -5,6 +5,7 @@ import {
   MAX_SPEECH_CHUNK_CHARS,
   pickVoice,
   splitForSpeech,
+  voicePhase,
 } from "./speech";
 
 describe("cleanForSpeech", () => {
@@ -79,5 +80,29 @@ describe("joinTranscript", () => {
     expect(joinTranscript("Hello ", " world")).toBe("Hello world");
     expect(joinTranscript("", "world")).toBe("world");
     expect(joinTranscript("Hello", "")).toBe("Hello");
+  });
+});
+
+describe("voicePhase", () => {
+  const idle = {
+    busy: false,
+    speaking: false,
+    listening: false,
+    paused: false,
+  };
+
+  it("prioritises thinking, then speaking, then listening", () => {
+    expect(voicePhase({ ...idle, busy: true, speaking: true })).toBe(
+      "thinking",
+    );
+    expect(voicePhase({ ...idle, speaking: true, listening: true })).toBe(
+      "speaking",
+    );
+    expect(voicePhase({ ...idle, listening: true })).toBe("listening");
+  });
+
+  it("distinguishes a paused mic from an open turn", () => {
+    expect(voicePhase({ ...idle, paused: true })).toBe("paused");
+    expect(voicePhase(idle)).toBe("your-turn");
   });
 });
