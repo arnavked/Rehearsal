@@ -24,7 +24,7 @@ import {
   MAX_JOB_DESCRIPTION_CHARS,
   normalizeJobDescription,
 } from "@/lib/job-description";
-import { SILENCE_SEND_MS, voicePhase } from "@/lib/speech";
+import { SILENCE_SEND_MS, takeSpeakablePrefix, voicePhase } from "@/lib/speech";
 import { useVoice } from "./use-voice";
 
 type RehearsalMessage = UIMessage<{ dictatedMs?: number }>;
@@ -494,7 +494,9 @@ function RehearsalRoom({
     startListening,
     stopListening,
     takeDictationMs,
-    speak,
+    beginSpeech,
+    enqueueSpeech,
+    finishSpeech,
     stopSpeaking,
   } = useVoice({
     personaId: persona.id,
@@ -522,18 +524,70 @@ function RehearsalRoom({
     };
   });
 
-  // Voice mode: speak each finished interviewer reply, then open the mic.
+  // Voice mode: speak the interviewer's reply sentence by sentence while it
+  // is still streaming in, then open the mic once the last sentence is spoken.
   const lastSpokenIdRef = useRef<string | null>(null);
+  const speechStreamRef = useRef<{
+    id: string;
+    spokenChars: number;
+    muted: boolean;
+  } | null>(null);
+
   useEffect(() => {
-    if (!voiceMode || ended || status !== "ready") return;
+    if (!voiceMode || ended) return;
+
+    if (status === "error") {
+      // A failed reply: stop talking and let the error banner take over.
+      if (speechStreamRef.current) {
+        speechStreamRef.current = null;
+        stopSpeaking();
+      }
+      return;
+    }
+    if (status !== "streaming" && status !== "ready") return;
 
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") return;
     if (lastSpokenIdRef.current === last.id) return;
 
-    lastSpokenIdRef.current = last.id;
-    speak(getMessageText(last), () => startTurnRef.current());
-  }, [voiceMode, ended, status, messages, speak]);
+    let stream = speechStreamRef.current;
+    if (!stream || stream.id !== last.id) {
+      beginSpeech();
+      stream = { id: last.id, spokenChars: 0, muted: false };
+      speechStreamRef.current = stream;
+    }
+
+    const unspoken = getMessageText(last).slice(stream.spokenChars);
+
+    if (status === "ready") {
+      // Reply complete: speak what is left, then open the mic for your turn.
+      lastSpokenIdRef.current = last.id;
+      speechStreamRef.current = null;
+      // If you skipped ahead mid-reply, the mic is already open: stay quiet.
+      if (stream.muted) return;
+
+      enqueueSpeech(unspoken);
+      finishSpeech(() => startTurnRef.current());
+      return;
+    }
+
+    if (stream.muted) return;
+
+    const { ready } = takeSpeakablePrefix(unspoken);
+    if (ready) {
+      stream.spokenChars += ready.length;
+      enqueueSpeech(ready);
+    }
+  }, [
+    voiceMode,
+    ended,
+    status,
+    messages,
+    beginSpeech,
+    enqueueSpeech,
+    finishSpeech,
+    stopSpeaking,
+  ]);
 
   function switchMode(next: "chat" | "voice") {
     if (next === mode) return;
@@ -541,6 +595,7 @@ function RehearsalRoom({
     clearSilenceTimer();
     stopListening();
     stopSpeaking();
+    speechStreamRef.current = null;
     setMicPaused(false);
     setMode(next);
 
@@ -559,12 +614,14 @@ function RehearsalRoom({
     // Cut the interviewer off (if talking) and start listening right away.
     clearSilenceTimer();
     stopSpeaking();
+    // If the reply is still streaming in, don't talk over you with the rest.
+    if (speechStreamRef.current) speechStreamRef.current.muted = true;
     setMicPaused(false);
     if (sttSupported) startListening(input);
   }
 
   const phase = voicePhase({
-    busy: isLoading,
+    busy: isLoading && !speaking,
     speaking,
     listening,
     paused: micPaused,

@@ -5,6 +5,7 @@ import {
   MAX_SPEECH_CHUNK_CHARS,
   pickVoice,
   splitForSpeech,
+  takeSpeakablePrefix,
   voicePhase,
 } from "./speech";
 
@@ -104,5 +105,50 @@ describe("voicePhase", () => {
   it("distinguishes a paused mic from an open turn", () => {
     expect(voicePhase({ ...idle, paused: true })).toBe("paused");
     expect(voicePhase(idle)).toBe("your-turn");
+  });
+});
+
+describe("takeSpeakablePrefix", () => {
+  it("returns nothing until a sentence has finished", () => {
+    expect(takeSpeakablePrefix("Can you walk me through")).toEqual({
+      ready: "",
+      rest: "Can you walk me through",
+    });
+  });
+
+  it("holds back a sentence whose punctuation has no space after it yet", () => {
+    expect(takeSpeakablePrefix("Thanks for joining.")).toEqual({
+      ready: "",
+      rest: "Thanks for joining.",
+    });
+  });
+
+  it("splits at the last finished sentence and keeps the tail", () => {
+    expect(
+      takeSpeakablePrefix("Thanks. Tell me about it? And then wh"),
+    ).toEqual({
+      ready: "Thanks. Tell me about it? ",
+      rest: "And then wh",
+    });
+  });
+
+  it("does not split inside numbers or at line-less abbreviations", () => {
+    expect(takeSpeakablePrefix("It grew 3.5x in v2.0 across")).toEqual({
+      ready: "",
+      rest: "It grew 3.5x in v2.0 across",
+    });
+  });
+
+  it("treats a line break as the end of a segment", () => {
+    expect(takeSpeakablePrefix("1. First point\n2. Sec")).toEqual({
+      ready: "1. First point\n",
+      rest: "2. Sec",
+    });
+  });
+
+  it("never loses text: ready + rest rebuilds the input", () => {
+    const text = 'He said "Yes!" Then left. Next';
+    const { ready, rest } = takeSpeakablePrefix(text);
+    expect(ready + rest).toBe(text);
   });
 });
