@@ -112,60 +112,123 @@ export function useVoice({
 
   const stopSpeaking = useCallback(() => {
     speakTokenRef.current += 1;
+    queueRef.current = {
+      pending: 0,
+      started: false,
+      ended: true,
+      done: true,
+    };
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setSpeaking(false);
   }, []);
 
-  const speak = useCallback(
-    (text: string, onDone?: () => void) => {
+  // Speech is a queue so a reply can be spoken sentence by sentence while it is
+  // still being written. `pending` counts utterances not finished yet, and
+  // `ended` says no more text is coming.
+  const queueRef = useRef<{
+    pending: number;
+    started: boolean;
+    ended: boolean;
+    done: boolean;
+    onDone?: () => void;
+  }>({ pending: 0, started: false, ended: true, done: true });
+
+  const settleSpeech = useCallback((token: number) => {
+    if (token !== speakTokenRef.current) return;
+
+    const queue = queueRef.current;
+    if (queue.pending > 0) return;
+
+    // Between sentences of a reply that is still arriving, stay "speaking"
+    // instead of flickering to idle each time speech catches up with the text.
+    if (queue.started && !queue.ended) return;
+
+    setSpeaking(false);
+    if (queue.ended && !queue.done) {
+      queue.done = true;
+      queue.onDone?.();
+    }
+  }, []);
+
+  /** Starts a new spoken reply, cutting off whatever was being said. */
+  const beginSpeech = useCallback(() => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    speakTokenRef.current += 1;
+    queueRef.current = {
+      pending: 0,
+      started: false,
+      ended: false,
+      done: false,
+    };
+    setSpeaking(false);
+  }, []);
+
+  /** Adds text to the current spoken reply; it plays after what is queued. */
+  const enqueueSpeech = useCallback(
+    (text: string) => {
+      if (!("speechSynthesis" in window)) return;
+
       const chunks = splitForSpeech(cleanForSpeech(text));
-
-      // Nothing to say (or no speech engine): finish straight away so callers
-      // that chain on completion, like the hands-free loop, never stall.
-      if (!("speechSynthesis" in window) || chunks.length === 0) {
-        onDone?.();
-        return;
-      }
-
-      const synth = window.speechSynthesis;
-      synth.cancel();
-
-      speakTokenRef.current += 1;
       const token = speakTokenRef.current;
       const voice = pickVoice(voicesRef.current, personaId);
 
-      chunks.forEach((chunk, index) => {
+      for (const chunk of chunks) {
         const utterance = new SpeechSynthesisUtterance(chunk);
         if (voice) utterance.voice = voice;
         utterance.lang = voice?.lang ?? "en-US";
 
-        // Events from a cancelled utterance can arrive after a newer one has
-        // started, so ignore anything that is not from the latest call.
-        if (index === 0) {
-          utterance.onstart = () => {
-            if (token === speakTokenRef.current) setSpeaking(true);
-          };
-        }
-        if (index === chunks.length - 1) {
-          const finish = () => {
-            if (token !== speakTokenRef.current) return;
-            setSpeaking(false);
-            onDone?.();
-          };
-          utterance.onend = finish;
-          utterance.onerror = (event) => {
-            // "canceled" / "interrupted" mean we stopped it on purpose.
-            if (event.error === "canceled" || event.error === "interrupted") {
-              return;
-            }
-            finish();
-          };
-        }
+        queueRef.current.pending += 1;
 
-        synth.speak(utterance);
-      });
+        // Events from a cancelled utterance can arrive after a newer reply has
+        // begun, so every handler checks it still belongs to the current one.
+        utterance.onstart = () => {
+          if (token !== speakTokenRef.current) return;
+          queueRef.current.started = true;
+          setSpeaking(true);
+        };
+        utterance.onend = () => {
+          if (token !== speakTokenRef.current) return;
+          queueRef.current.pending -= 1;
+          settleSpeech(token);
+        };
+        utterance.onerror = (event) => {
+          // "canceled" / "interrupted" mean we stopped it on purpose.
+          if (event.error === "canceled" || event.error === "interrupted") {
+            return;
+          }
+          if (token !== speakTokenRef.current) return;
+          queueRef.current.pending -= 1;
+          settleSpeech(token);
+        };
+
+        window.speechSynthesis.speak(utterance);
+      }
     },
-    [personaId],
+    [personaId, settleSpeech],
+  );
+
+  /**
+   * Says no more text is coming. `onDone` runs once everything queued has been
+   * spoken, or straight away if there was nothing to say (or no speech
+   * engine), so the hands-free loop can never stall.
+   */
+  const finishSpeech = useCallback(
+    (onDone?: () => void) => {
+      queueRef.current.ended = true;
+      queueRef.current.onDone = onDone;
+      settleSpeech(speakTokenRef.current);
+    },
+    [settleSpeech],
+  );
+
+  /** Speaks a complete piece of text. */
+  const speak = useCallback(
+    (text: string, onDone?: () => void) => {
+      beginSpeech();
+      enqueueSpeech(text);
+      finishSpeech(onDone);
+    },
+    [beginSpeech, enqueueSpeech, finishSpeech],
   );
 
   /** Returns the speaking time (ms) heard since the last call, then resets. */
@@ -282,6 +345,9 @@ export function useVoice({
     stopListening,
     takeDictationMs,
     speak,
+    beginSpeech,
+    enqueueSpeech,
+    finishSpeech,
     stopSpeaking,
   };
 }

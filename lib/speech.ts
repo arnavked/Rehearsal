@@ -125,3 +125,29 @@ export function voicePhase(state: {
   if (state.listening) return "listening";
   return state.paused ? "paused" : "your-turn";
 }
+
+/**
+ * For speaking a reply while it is still being written: splits off everything
+ * up to the last finished sentence ("ready") and keeps the unfinished tail
+ * ("rest") for later. A sentence only counts as finished once whitespace
+ * follows its punctuation, so a half-written "3.5" or "e.g" is never cut.
+ */
+export function takeSpeakablePrefix(text: string): {
+  ready: string;
+  rest: string;
+} {
+  const boundary = /[.!?…]+["'\u201d\u2019)\]]*\s+|\n+/g;
+  let cut = 0;
+
+  for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
+    // "2. " at the start of a list item is a marker, not the end of a sentence.
+    const isListMarker =
+      /^\.\s+$/.test(match[0]) &&
+      /(?:^|\s)\d{1,2}$/.test(text.slice(0, match.index));
+    if (isListMarker) continue;
+
+    cut = match.index + match[0].length;
+  }
+
+  return { ready: text.slice(0, cut), rest: text.slice(cut) };
+}

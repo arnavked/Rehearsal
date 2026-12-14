@@ -123,7 +123,10 @@ Use the **Chat | Voice** switch at the top of the rehearsal room.
 - **Voice** is a hands-free spoken conversation. The interviewer speaks (their
   text is hidden unless you turn on **Captions**), your microphone opens when
   they finish, and your answer is sent automatically after about 6 seconds of
-  silence. Their next reply is then spoken, and the loop repeats. Tap the mic to
+  silence. Their next reply is then spoken, and the loop repeats. Replies are
+  spoken sentence by sentence while they are still being written, so the
+  interviewer starts talking as soon as the first sentence is ready instead of
+  after the whole reply. Tap the mic to
   pause it or to skip ahead and answer, use **Send now** to send immediately, or
   type in the box instead.
 
