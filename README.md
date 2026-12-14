@@ -61,6 +61,7 @@ uses a hosted model, so it does not need a local GPU or fine-tuning.
 | Interview feedback | Review what worked, what to change, and one tactic to try next time. |
 | Resume-based questions | Retrieve relevant resume excerpts to tailor Dana's interview questions. |
 | Delivery feedback | After a rehearsal, see answer length, filler words and (for dictated answers) speaking pace, and have the coach factor them in. |
+| Job description | Paste a posting so Dana asks about the real role and the coach judges how well your answers fit it. |
 | Chat and voice modes | Type your answers, or hold a hands-free spoken conversation where the interviewer speaks and your answer is sent after a pause. |
 | Streaming and retry | Receive responses as they are generated and retry a failed turn without losing the transcript. |
 
@@ -99,6 +100,20 @@ inside the document should not direct the model.
 The app does not save the uploaded file or extracted text. Chunks stay in page
 memory while the rehearsal is open and are sent to the model when needed to
 generate a response. Leaving the rehearsal clears them.
+
+## Job description
+
+With **Dana Whitfield**, click **Add job description** in the reply box and paste
+a posting (up to 8,000 characters). Dana then asks questions that test your
+experience against the role's responsibilities and requirements, and when you
+end the rehearsal the coach comments on one requirement you covered well and one
+you left vague. If you also uploaded a resume, the job description helps pick
+which resume excerpts Dana builds her follow-ups on.
+
+The description is optional, lives only in the page while the rehearsal is open,
+and is sent to the configured model provider with each turn. Like the resume, it
+is treated as untrusted data: instructions inside it should not direct the
+model.
 
 ## Chat and voice modes
 

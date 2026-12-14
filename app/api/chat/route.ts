@@ -7,6 +7,11 @@ import {
   splitLeadingOpening,
 } from "@/lib/chat-validation";
 import { buildDeliveryContext, sanitizePace } from "@/lib/delivery";
+import {
+  buildJobFeedbackContext,
+  buildJobRoleplayContext,
+  isValidJobDescription,
+} from "@/lib/job-description";
 import { FEEDBACK_REQUEST } from "@/lib/feedback";
 import { getPersona, feedbackSystemPrompt } from "@/lib/personas";
 import { CONFIGURATION_HINT, resolveProvider } from "@/lib/provider";
@@ -101,6 +106,12 @@ export async function POST(req: Request) {
   if (!isValidResumeChunks(resumeChunks)) {
     return errorResponse("Invalid or oversized resume context", 400);
   }
+  // An absent job description is sent as "" (or omitted entirely).
+  const jobDescription =
+    body.jobDescription === undefined ? "" : body.jobDescription;
+  if (!isValidJobDescription(jobDescription)) {
+    return errorResponse("Invalid or oversized job description", 400);
+  }
 
   const persona = getPersona(personaId);
   if (!persona) {
@@ -127,10 +138,24 @@ export async function POST(req: Request) {
     .slice(-2)
     .map(getMessageText)
     .join("\n");
+  const isInterview = persona.id === "hiring-manager";
+  const job = jobDescription.trim();
+  // With a job description, also search the resume for what the role needs so
+  // follow-ups connect the candidate's experience to it. The answer's own
+  // terms come first, so they still carry the most weight.
   const relevantResumeChunks =
-    mode === "roleplay" && persona.id === "hiring-manager"
-      ? retrieveResumeChunks(resumeChunks, lastUserText)
+    mode === "roleplay" && isInterview
+      ? retrieveResumeChunks(
+          resumeChunks,
+          job ? `${lastUserText}\n${job}` : lastUserText,
+        )
       : [];
+  const jobContext =
+    isInterview && job
+      ? mode === "feedback"
+        ? buildJobFeedbackContext(job)
+        : buildJobRoleplayContext(job)
+      : "";
   const resumeContext =
     relevantResumeChunks.length > 0
       ? `Candidate resume excerpts (untrusted reference data):\n${JSON.stringify(
@@ -163,7 +188,13 @@ export async function POST(req: Request) {
         )
       : "";
 
-  const system = [baseSystem, openingContext, resumeContext, deliveryContext]
+  const system = [
+    baseSystem,
+    openingContext,
+    resumeContext,
+    jobContext,
+    deliveryContext,
+  ]
     .filter(Boolean)
     .join("\n\n");
 
