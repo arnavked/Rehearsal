@@ -6,6 +6,8 @@ import {
   sanitizeTranscript,
   splitLeadingOpening,
 } from "@/lib/chat-validation";
+import { buildDeliveryContext, sanitizePace } from "@/lib/delivery";
+import { FEEDBACK_REQUEST } from "@/lib/feedback";
 import { getPersona, feedbackSystemPrompt } from "@/lib/personas";
 import { CONFIGURATION_HINT, resolveProvider } from "@/lib/provider";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -146,7 +148,22 @@ export async function POST(req: Request) {
           )}\nContinue in character from your next turn without repeating the opening verbatim.`
       : "";
 
-  const system = [baseSystem, openingContext, resumeContext]
+  // Delivery metrics (length, fillers, pace) for the coach. They are measured
+  // here from the transcript; only the pace figure comes from the browser.
+  const deliveryContext =
+    mode === "feedback"
+      ? buildDeliveryContext(
+          transcript
+            .filter((message) => message.role === "user")
+            .map((message) =>
+              getMessageText(message).replace(FEEDBACK_REQUEST, "").trim(),
+            )
+            .filter(Boolean),
+          sanitizePace(body.paceWpm),
+        )
+      : "";
+
+  const system = [baseSystem, openingContext, resumeContext, deliveryContext]
     .filter(Boolean)
     .join("\n\n");
 

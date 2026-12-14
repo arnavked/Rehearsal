@@ -70,6 +70,11 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
   const baseRef = useRef("");
   const sessionFinalsRef = useRef("");
   const speakTokenRef = useRef(0);
+  // First and last time speech was heard since the last reply was sent. The
+  // gap between them approximates speaking time, without counting the pause
+  // before you start or after you finish.
+  const firstHeardRef = useRef<number | null>(null);
+  const lastHeardRef = useRef<number | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const onTranscriptRef = useRef(onTranscript);
 
@@ -143,6 +148,16 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
     [personaId],
   );
 
+  /** Returns the speaking time (ms) heard since the last call, then resets. */
+  const takeDictationMs = useCallback(() => {
+    const first = firstHeardRef.current;
+    const last = lastHeardRef.current;
+    firstHeardRef.current = null;
+    lastHeardRef.current = null;
+
+    return first !== null && last !== null ? Math.round(last - first) : 0;
+  }, []);
+
   const stopListening = useCallback(() => {
     wantListeningRef.current = false;
     recognitionRef.current?.stop();
@@ -174,6 +189,10 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
           if (result.isFinal) finals += result[0].transcript;
           else interim += result[0].transcript;
         }
+
+        const now = performance.now();
+        firstHeardRef.current ??= now;
+        lastHeardRef.current = now;
 
         sessionFinalsRef.current = finals;
         onTranscriptRef.current(
@@ -239,6 +258,7 @@ export function useVoice({ personaId, onTranscript }: UseVoiceOptions) {
     voiceError,
     startListening,
     stopListening,
+    takeDictationMs,
     speak,
     stopSpeaking,
   };
