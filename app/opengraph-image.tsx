@@ -14,8 +14,8 @@ export default function OpengraphImage() {
         width: "100%",
         flexDirection: "column",
         justifyContent: "space-between",
-        background: "#1B1F1D",
-        color: "#F1EDE4",
+        background: "#ECEEE9",
+        color: "#1D2421",
         padding: 80,
       }}
     >
@@ -24,13 +24,13 @@ export default function OpengraphImage() {
           display: "flex",
           fontSize: 24,
           letterSpacing: 4,
-          color: "#B9B4A8",
+          color: "#5B665F",
         }}
       >
         BEFORE YOU&apos;RE ON STAGE FOR REAL
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        <div style={{ fontSize: 112, fontStyle: "italic", lineHeight: 1 }}>
+        <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1 }}>
           Rehearsal
         </div>
         <div
@@ -39,7 +39,7 @@ export default function OpengraphImage() {
             maxWidth: 900,
             fontSize: 38,
             lineHeight: 1.35,
-            color: "#B9B4A8",
+            color: "#5B665F",
           }}
         >
           Practice interviews, negotiations, and difficult conversations with AI
@@ -51,7 +51,7 @@ export default function OpengraphImage() {
           display: "flex",
           gap: 18,
           fontSize: 26,
-          color: "#C9A227",
+          color: "#1F4FD8",
         }}
       >
         <span>5 scenarios</span>

@@ -2,11 +2,9 @@ import type { Metadata, Viewport } from "next";
 // Fonts are bundled and served by the app itself. `next/font/google` fetches
 // from Google Fonts during the build, which fails on CI or when that host is
 // blocked, so self-hosting keeps builds reproducible and offline-safe.
-import "@fontsource-variable/fraunces/wght.css";
-import "@fontsource-variable/fraunces/wght-italic.css";
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource-variable/big-shoulders-display/wght";
+import "@fontsource-variable/source-serif-4/wght";
+import "@fontsource-variable/source-serif-4/wght-italic";
 import "./globals.css";
 
 const SITE_TITLE = "Rehearsal — practice the conversation before it matters";
@@ -33,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1B1F1D",
+  themeColor: "#ECEEE9",
 };
 
 export default function RootLayout({

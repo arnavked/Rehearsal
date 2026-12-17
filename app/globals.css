@@ -4,9 +4,8 @@
 
 /* Font families supplied by the self-hosted @fontsource packages. */
 :root {
-  --font-fraunces: "Fraunces Variable", serif;
-  --font-plex-mono: "IBM Plex Mono", monospace;
-  --font-inter: "Inter Variable", sans-serif;
+  --font-display: "Big Shoulders Display Variable", "Arial Narrow", sans-serif;
+  --font-text: "Source Serif 4 Variable", Georgia, serif;
 }
 
 * {
@@ -15,23 +14,23 @@
 
 html,
 body {
-  background-color: #1b1f1d;
-  color: #f1ede4;
+  background-color: #eceee9;
+  color: #1d2421;
   height: 100%;
 }
 
 body {
-  font-family: var(--font-inter), sans-serif;
+  font-family: var(--font-text), serif;
 }
 
 ::selection {
-  background-color: #c9a227;
-  color: #1b1f1d;
+  background-color: #1f4fd8;
+  color: #faf9f7;
 }
 
 /* Visible keyboard focus everywhere, deliberately not suppressed */
 :focus-visible {
-  outline: 2px solid #c9a227;
+  outline: 2px solid #1f4fd8;
   outline-offset: 2px;
 }
 
@@ -47,9 +46,27 @@ body {
   width: 8px;
 }
 .script-scroll::-webkit-scrollbar-thumb {
-  background-color: #3a413e;
+  background-color: #cbd0c8;
   border-radius: 4px;
 }
 .script-scroll::-webkit-scrollbar-track {
   background-color: transparent;
+}
+
+/* The spike-tape mark beside each person: laid down once on load, and it
+   stretches across the row when the row is hovered or focused. */
+.tape {
+  width: 1.75rem;
+  transform-origin: left;
+  transition: width 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: tape-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.group:hover .tape,
+.group:focus-visible .tape {
+  width: 100%;
+}
+@keyframes tape-in {
+  from {
+    transform: scaleX(0);
+  }
 }

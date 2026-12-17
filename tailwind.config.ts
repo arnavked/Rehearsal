@@ -5,22 +5,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // A lit rehearsal room: pale painted wall, paper script pages, ink,
+        // and one tape-blue for actions. Each person also has their own
+        // spike-tape colour (lib/personas.ts).
         stage: {
-          bg: "#1B1F1D",
-          surface: "#242927",
-          surfaceRaised: "#2C3230",
-          border: "#3A413E",
-          paper: "#F1EDE4",
-          paperMuted: "#B9B4A8",
-          brass: "#C9A227",
-          sage: "#6B7A70",
-          clay: "#B4533C",
+          wall: "#ECEEE9",
+          page: "#FAFAF7",
+          sheet: "#F1F2EC",
+          border: "#CBD0C8",
+          ink: "#1D2421",
+          muted: "#5B665F",
+          tape: "#1F4FD8",
+          sage: "#5F7367",
+          clay: "#B83A2B",
         },
       },
       fontFamily: {
-        display: ["var(--font-fraunces)", "serif"],
-        script: ["var(--font-plex-mono)", "monospace"],
-        ui: ["var(--font-inter)", "sans-serif"],
+        display: ["var(--font-display)", "sans-serif"],
+        text: ["var(--font-text)", "serif"],
       },
     },
   },

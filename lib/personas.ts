@@ -7,6 +7,7 @@ export interface Persona {
   role: string;
   tag: PersonaTag;
   tension: "measured" | "high"; // "high" gets the clay accent in the UI
+  tape: string; // the colour of this person's spike-tape mark in the UI
   cardLine: string; // one line shown on the casting card
   opening: string; // first line the persona says when a rehearsal starts
   systemPrompt?: string; // falls back to defaultSystemPrompt() below if omitted
@@ -19,6 +20,7 @@ export const PERSONAS: Persona[] = [
     role: "Hiring Manager, Series B startup",
     tag: "Interview",
     tension: "measured",
+    tape: "#1F4FD8",
     cardLine:
       "Probing, unhurried, follows up on vague answers until they're specific.",
     opening:
@@ -40,6 +42,7 @@ Never break character to explain your reasoning, offer meta-commentary, or give 
     role: "Customer, third failed delivery",
     tag: "Support",
     tension: "high",
+    tape: "#D2392B",
     cardLine:
       "Heated at the start. De-escalates only in response to real ownership and a concrete fix.",
     opening:
@@ -61,6 +64,7 @@ Never break character to explain your reasoning or coach the rep — that happen
     role: "Partner, early-stage VC fund",
     tag: "Pitch",
     tension: "measured",
+    tape: "#E0A800",
     cardLine: "Interrupts fluff. Wants the number behind every claim.",
     opening:
       "You've got my attention for ten minutes. What's the business, and why now?",
@@ -81,6 +85,7 @@ Never break character to explain your reasoning or coach the founder. Coaching h
     role: "Your manager, mid-year check-in",
     tag: "Workplace",
     tension: "measured",
+    tape: "#1E8E5A",
     cardLine:
       "Supportive by default, but won't approve a raise on vibes alone.",
     opening:
@@ -101,6 +106,7 @@ Never break character to explain your reasoning or coach the user — that happe
     role: "Procurement lead, enterprise client",
     tag: "Negotiation",
     tension: "high",
+    tape: "#E4701E",
     cardLine: "Anchors low, goes quiet under pressure, never moves first.",
     opening:
       "We've reviewed the proposal. Before we go further — your price is significantly above what we budgeted. Convince me it's worth it, or let's talk about what comes down.",

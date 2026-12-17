@@ -55,9 +55,9 @@ function Stat({
 }) {
   return (
     <div>
-      <dt className="text-[11px] text-stage-paperMuted">{label}</dt>
-      <dd className="mt-0.5 font-display text-xl text-stage-paper">{value}</dd>
-      <dd className="mt-0.5 text-[11px] leading-snug text-stage-paperMuted">
+      <dt className="text-[11px] text-stage-muted">{label}</dt>
+      <dd className="mt-0.5 font-display text-xl text-stage-ink">{value}</dd>
+      <dd className="mt-0.5 text-[11px] leading-snug text-stage-muted">
         {hint}
       </dd>
     </div>
@@ -85,11 +85,9 @@ function DeliveryCard({
   return (
     <section
       aria-label="Delivery summary"
-      className="rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-4"
+      className="rounded-sm border border-stage-border bg-stage-sheet p-4"
     >
-      <h2 className="text-[11px] font-medium uppercase tracking-wider text-stage-paperMuted">
-        Your delivery
-      </h2>
+      <h2 className="text-sm font-semibold text-stage-ink">Your delivery</h2>
       <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat
           label="Answers"
@@ -116,7 +114,7 @@ function DeliveryCard({
           }
         />
       </dl>
-      <p className="mt-3 text-[11px] leading-relaxed text-stage-paperMuted">
+      <p className="mt-3 text-[11px] leading-relaxed text-stage-muted">
         Estimates only. Browser dictation often leaves out &ldquo;um&rdquo; and
         &ldquo;uh&rdquo;, so filler counts can be low.
       </p>
@@ -128,8 +126,8 @@ export default function Home() {
   const [selected, setSelected] = useState<Persona | null>(null);
 
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-stage-bg font-ui text-stage-paper">
-      <Header compact={selected !== null} />
+    <main className="flex h-dvh flex-col overflow-hidden bg-stage-wall font-text text-stage-ink">
+      <Header />
       {selected ? (
         <RehearsalRoom
           key={selected.id}
@@ -143,41 +141,15 @@ export default function Home() {
   );
 }
 
-function Header({ compact }: { compact: boolean }) {
-  if (compact) {
-    return (
-      <header className="shrink-0 border-b border-stage-border">
-        <div className="mx-auto flex max-w-5xl items-baseline gap-3 px-4 py-3 sm:px-6">
-          <h1 className="font-display text-xl italic text-stage-paper">
-            Rehearsal
-          </h1>
-          <p className="hidden text-xs text-stage-paperMuted sm:block">
-            before you&apos;re on stage for real
-          </p>
-        </div>
-      </header>
-    );
-  }
-
+function Header() {
   return (
-    <header className="relative shrink-0 overflow-hidden border-b border-stage-border">
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 600px 300px at 20% -10%, rgba(201,162,39,0.18), transparent)",
-        }}
-      />
-      <div className="relative mx-auto max-w-5xl px-6 py-10">
-        <p className="font-script text-xs tracking-wide text-stage-paperMuted">
-          before you&apos;re on stage for real
-        </p>
-        <h1 className="mt-2 font-display text-4xl italic text-stage-paper">
+    <header className="shrink-0 border-b border-stage-border">
+      <div className="mx-auto flex max-w-6xl items-baseline justify-between gap-4 px-4 py-3 sm:px-6">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-stage-ink">
           Rehearsal
         </h1>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-stage-paperMuted">
-          Run the difficult conversation once in here first — the interview, the
-          angry customer, the negotiation — before you run it for real.
+        <p className="hidden text-sm text-stage-muted sm:block">
+          before you&apos;re on stage for real
         </p>
       </div>
     </header>
@@ -186,42 +158,58 @@ function Header({ compact }: { compact: boolean }) {
 
 function CastingGrid({ onSelect }: { onSelect: (p: Persona) => void }) {
   return (
-    <div className="mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto px-6 py-10">
-      <h2 className="font-display text-lg text-stage-paper">
-        Choose who you&apos;re rehearsing against
-      </h2>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {PERSONAS.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => onSelect(p)}
-            className="group text-left rounded-sm border border-stage-border bg-stage-surface p-5 transition-colors hover:border-stage-brass focus-visible:border-stage-brass"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="font-display text-lg text-stage-paper">
-                  {p.name}
-                </div>
-                <div className="text-xs text-stage-paperMuted">{p.role}</div>
-              </div>
-              <span
-                className="shrink-0 rounded-sm border px-2 py-0.5 text-[11px]"
-                style={{
-                  borderColor: p.tension === "high" ? "#B4533C" : "#6B7A70",
-                  color: p.tension === "high" ? "#D98B77" : "#9FB0A5",
-                }}
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:py-16">
+        <div className="lg:sticky lg:top-0 lg:self-start">
+          <h2 className="font-display text-6xl font-extrabold leading-[0.9] tracking-tight text-stage-ink sm:text-7xl xl:text-8xl">
+            Run it once before it counts.
+          </h2>
+          <p className="mt-6 max-w-sm leading-relaxed text-stage-muted">
+            Practice the interview, the raise, the angry customer or the
+            negotiation against someone who stays in character. Talk or type,
+            then get direct feedback.
+          </p>
+        </div>
+        <ul className="border-b border-stage-border">
+          {PERSONAS.map((p, index) => (
+            <li key={p.id}>
+              <button
+                onClick={() => onSelect(p)}
+                aria-label={`Rehearse with ${p.name}, ${p.tag}`}
+                className="group block w-full border-t border-stage-border py-6 text-left"
               >
-                {p.tag}
-              </span>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-stage-paperMuted">
-              {p.cardLine}
-            </p>
-            <p className="mt-4 font-script text-xs text-stage-brass opacity-0 transition-opacity group-hover:opacity-100">
-              start rehearsal →
-            </p>
-          </button>
-        ))}
+                <span className="flex items-baseline justify-between gap-4">
+                  <span className="font-display text-4xl font-bold leading-none text-stage-ink sm:text-5xl">
+                    {p.name}
+                  </span>
+                  <span className="shrink-0 text-sm text-stage-muted">
+                    {p.tag}
+                  </span>
+                </span>
+                <span className="mt-2 flex items-baseline justify-between gap-4 text-sm text-stage-muted">
+                  {p.role}
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 font-semibold text-stage-tape"
+                  >
+                    Start
+                  </span>
+                </span>
+                <span className="mt-3 block max-w-md italic leading-relaxed text-stage-ink">
+                  {p.cardLine}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="tape mt-5 block h-1.5"
+                  style={{
+                    backgroundColor: p.tape,
+                    animationDelay: `${index * 90}ms`,
+                  }}
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -271,13 +259,13 @@ function VoicePanel({
     phase === "listening"
       ? "animate-pulse border-stage-clay bg-stage-clay/20 text-stage-clay"
       : phase === "speaking"
-        ? "animate-pulse border-stage-brass bg-stage-brass/15 text-stage-brass"
+        ? "animate-pulse border-stage-tape bg-stage-tape/15 text-stage-tape"
         : phase === "thinking"
-          ? "animate-pulse border-stage-border text-stage-paperMuted"
-          : "border-stage-border text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass";
+          ? "animate-pulse border-stage-border text-stage-muted"
+          : "border-stage-border text-stage-muted hover:border-stage-tape hover:text-stage-tape";
 
   return (
-    <div className="mt-3 flex items-center gap-3 rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-3">
+    <div className="mt-3 flex items-center gap-3 rounded-lg border border-stage-border bg-stage-sheet/60 p-3">
       <button
         type="button"
         onClick={onOrb}
@@ -305,26 +293,26 @@ function VoicePanel({
         </svg>
       </button>
       <div className="min-w-0 flex-1" role="status" aria-live="polite">
-        <p className="text-sm text-stage-paper">
+        <p className="text-sm text-stage-ink">
           {copy.label.replace("{name}", name)}
         </p>
-        <p className="text-[11px] leading-snug text-stage-paperMuted">{hint}</p>
+        <p className="text-[11px] leading-snug text-stage-muted">{hint}</p>
       </div>
       {canSendNow && (
         <button
           type="button"
           onClick={onSendNow}
-          className="shrink-0 rounded-md border border-stage-brass px-3 py-1.5 text-xs text-stage-brass hover:opacity-80"
+          className="shrink-0 rounded-md border border-stage-tape px-3 py-1.5 text-xs text-stage-tape hover:opacity-80"
         >
           Send now
         </button>
       )}
-      <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-stage-paperMuted">
+      <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-stage-muted">
         <input
           type="checkbox"
           checked={captions}
           onChange={(event) => onCaptions(event.target.checked)}
-          className="accent-[#C9A227]"
+          className="accent-[#1F4FD8]"
         />
         Captions
       </label>
@@ -352,12 +340,12 @@ function JobDescriptionPanel({
   return (
     <section
       aria-label="Job description"
-      className="mt-3 shrink-0 rounded-lg border border-stage-border bg-stage-surfaceRaised/60 p-3"
+      className="mt-3 shrink-0 rounded-lg border border-stage-border bg-stage-sheet/60 p-3"
     >
-      <label htmlFor="job-description" className="text-sm text-stage-paper">
+      <label htmlFor="job-description" className="text-sm text-stage-ink">
         Job description
       </label>
-      <p className="mt-0.5 text-[11px] leading-snug text-stage-paperMuted">
+      <p className="mt-0.5 text-[11px] leading-snug text-stage-muted">
         Paste the posting so {name} asks about the real role and the coach can
         judge your fit. It is sent to the AI provider and not saved.
       </p>
@@ -369,17 +357,17 @@ function JobDescriptionPanel({
         rows={5}
         placeholder="Paste the job description here…"
         autoFocus
-        className="script-scroll mt-2 max-h-48 w-full resize-y rounded-md border border-stage-border bg-stage-bg/60 p-2 text-sm leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:border-stage-brass focus:outline-none"
+        className="script-scroll mt-2 max-h-48 w-full resize-y rounded-md border border-stage-border bg-stage-wall/60 p-2 text-sm leading-relaxed text-stage-ink placeholder:text-stage-muted focus:border-stage-tape focus:outline-none"
       />
       <div className="mt-2 flex items-center gap-2">
-        <span className="mr-auto text-[11px] tabular-nums text-stage-paperMuted">
+        <span className="mr-auto text-[11px] tabular-nums text-stage-muted">
           {draft.length}/{MAX_JOB_DESCRIPTION_CHARS}
         </span>
         {hasSaved && (
           <button
             type="button"
             onClick={onRemove}
-            className="text-xs text-stage-paperMuted underline underline-offset-2 hover:text-stage-paper"
+            className="text-xs text-stage-muted underline underline-offset-2 hover:text-stage-ink"
           >
             Remove
           </button>
@@ -387,7 +375,7 @@ function JobDescriptionPanel({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md border border-stage-border px-3 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+          className="rounded-md border border-stage-border px-3 py-1.5 text-xs text-stage-muted hover:border-stage-tape hover:text-stage-tape"
         >
           Cancel
         </button>
@@ -395,7 +383,7 @@ function JobDescriptionPanel({
           type="button"
           onClick={onSave}
           disabled={!draft.trim()}
-          className="rounded-md bg-stage-brass px-3 py-1.5 text-xs font-medium text-stage-bg transition-opacity hover:opacity-90 disabled:opacity-30"
+          className="rounded-md bg-stage-tape px-3 py-1.5 text-xs font-medium text-stage-wall transition-opacity hover:opacity-90 disabled:opacity-30"
         >
           Save
         </button>
@@ -790,13 +778,18 @@ function RehearsalRoom({
         <div className="min-w-0">
           <button
             onClick={onExit}
-            className="text-xs text-stage-paperMuted transition-colors hover:text-stage-brass"
+            className="text-xs text-stage-muted transition-colors hover:text-stage-tape"
           >
             ← Choose someone else
           </button>
-          <div className="mt-1 truncate font-display text-lg text-stage-paper">
+          <div className="mt-1 flex items-center gap-3 truncate font-display text-3xl font-bold leading-none text-stage-ink">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-7 shrink-0"
+              style={{ backgroundColor: persona.tape }}
+            />
             {persona.name}
-            <span className="ml-2 font-ui text-xs font-normal not-italic text-stage-paperMuted">
+            <span className="hidden font-text text-sm font-normal text-stage-muted sm:inline">
               {persona.role}
             </span>
           </div>
@@ -821,8 +814,8 @@ function RehearsalRoom({
                 onClick={() => switchMode(option)}
                 className={`rounded px-3 py-1 capitalize transition-colors disabled:opacity-40 ${
                   mode === option
-                    ? "bg-stage-brass text-stage-bg"
-                    : "text-stage-paperMuted hover:text-stage-paper"
+                    ? "bg-stage-tape text-stage-wall"
+                    : "text-stage-muted hover:text-stage-ink"
                 }`}
               >
                 {option}
@@ -834,7 +827,7 @@ function RehearsalRoom({
           <button
             onClick={requestFeedback}
             disabled={isLoading || isReadingResume || messages.length < 3}
-            className="shrink-0 rounded-md border border-stage-brass px-3 py-1.5 text-xs text-stage-brass transition-opacity hover:opacity-80 disabled:opacity-30"
+            className="shrink-0 rounded-md border border-stage-tape px-3 py-1.5 text-xs text-stage-tape transition-opacity hover:opacity-80 disabled:opacity-30"
           >
             End &amp; get feedback
           </button>
@@ -843,7 +836,7 @@ function RehearsalRoom({
 
       <div
         ref={transcriptRef}
-        className="script-scroll min-h-0 flex-1 space-y-5 overflow-y-auto rounded-lg border border-stage-border bg-stage-surface/40 p-4 sm:p-5"
+        className="script-scroll min-h-0 flex-1 divide-y divide-stage-border overflow-y-auto rounded-sm border border-stage-border bg-stage-page px-4 sm:px-6"
         role="region"
         aria-label="Rehearsal conversation"
         aria-busy={isLoading}
@@ -854,30 +847,28 @@ function RehearsalRoom({
           const label = isUser ? "You" : isCoach ? "Coach" : firstName;
           // In voice mode you listen instead of reading, unless captions are on.
           const hideText = voiceMode && !captions && !ended && !isUser;
+          const cue = isCoach ? "#1F4FD8" : isUser ? "#1D2421" : persona.tape;
 
           return (
             <div
               key={m.id}
-              className={`flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}
+              className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-x-5"
             >
-              <span
-                className={`px-1 text-[11px] font-medium uppercase tracking-wider ${
-                  isCoach ? "text-stage-brass" : "text-stage-paperMuted"
-                }`}
-              >
+              <span className="pt-px font-display text-xl font-bold leading-7 text-stage-ink sm:text-2xl">
                 {label}
+                <span
+                  aria-hidden="true"
+                  className="mt-1 block h-[3px] w-6"
+                  style={{ backgroundColor: cue }}
+                />
               </span>
               <div
-                className={`max-w-[88%] whitespace-pre-wrap rounded-2xl border px-4 py-3 text-[15px] leading-relaxed text-stage-paper ${
-                  isUser
-                    ? "rounded-br-sm border-stage-sage/40 bg-stage-surfaceRaised"
-                    : isCoach
-                      ? "rounded-bl-sm border-stage-brass/50 bg-stage-brass/10"
-                      : "rounded-bl-sm border-stage-border bg-stage-surface"
+                className={`whitespace-pre-wrap text-[17px] leading-7 text-stage-ink ${
+                  isCoach ? "border-l-2 border-stage-tape pl-4" : ""
                 }`}
               >
                 {hideText ? (
-                  <span className="italic text-stage-paperMuted">
+                  <span className="italic text-stage-muted">
                     Spoken reply — turn on captions to read it
                   </span>
                 ) : (
@@ -890,7 +881,7 @@ function RehearsalRoom({
         {ended && delivery && <DeliveryCard stats={delivery} />}
         {isLoading && (
           <p
-            className="px-1 text-xs italic text-stage-paperMuted"
+            className="px-1 text-xs italic text-stage-muted"
             role="status"
             aria-live="polite"
           >
@@ -903,14 +894,14 @@ function RehearsalRoom({
 
       {error && (
         <div
-          className="mt-3 flex items-center justify-between gap-4 rounded-md border border-stage-clay p-3 text-sm text-stage-paperMuted"
+          className="mt-3 flex items-center justify-between gap-4 rounded-md border border-stage-clay p-3 text-sm text-stage-muted"
           role="alert"
         >
           <span>
             {ended
               ? "Feedback failed to load. Your transcript is still here."
               : "That reply failed to send."}
-            <span className="mt-1 block text-xs text-stage-paperMuted">
+            <span className="mt-1 block text-xs text-stage-muted">
               {error.message}
             </span>
           </span>
@@ -930,7 +921,7 @@ function RehearsalRoom({
                 },
               })
             }
-            className="shrink-0 text-stage-brass underline underline-offset-2"
+            className="shrink-0 text-stage-tape underline underline-offset-2"
           >
             Retry
           </button>
@@ -967,7 +958,7 @@ function RehearsalRoom({
 
       {!ended && (
         <form onSubmit={submitMessage} className="mt-3 shrink-0">
-          <div className="rounded-lg border border-stage-border bg-stage-surface transition-colors focus-within:border-stage-brass">
+          <div className="rounded-lg border border-stage-border bg-stage-page transition-colors focus-within:border-stage-tape">
             <textarea
               value={input}
               onChange={(event) => {
@@ -994,7 +985,7 @@ function RehearsalRoom({
               aria-label="Your reply"
               maxLength={MAX_MESSAGE_LENGTH}
               disabled={isLoading || isReadingResume}
-              className="block max-h-40 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[15px] leading-relaxed text-stage-paper placeholder:text-stage-paperMuted focus:outline-none disabled:opacity-50"
+              className="block max-h-40 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[15px] leading-relaxed text-stage-ink placeholder:text-stage-muted focus:outline-none disabled:opacity-50"
               autoFocus
             />
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
@@ -1014,7 +1005,7 @@ function RehearsalRoom({
                     }}
                   />
                   {resumeFileName ? (
-                    <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-surfaceRaised py-1 pl-3 pr-1 text-xs text-stage-paper">
+                    <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-sheet py-1 pl-3 pr-1 text-xs text-stage-ink">
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 16 16"
@@ -1035,7 +1026,7 @@ function RehearsalRoom({
                         disabled={isReadingResume}
                         aria-label={`Remove resume ${resumeFileName}`}
                         title="Remove resume"
-                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-paperMuted transition-colors hover:bg-stage-border hover:text-stage-paper disabled:opacity-50"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-muted transition-colors hover:bg-stage-border hover:text-stage-ink disabled:opacity-50"
                       >
                         <svg
                           aria-hidden="true"
@@ -1056,7 +1047,7 @@ function RehearsalRoom({
                       onClick={() => resumeInputRef.current?.click()}
                       disabled={isLoading || isReadingResume}
                       aria-describedby="resume-help"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-paperMuted transition-colors hover:border-stage-brass hover:text-stage-brass disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-muted transition-colors hover:border-stage-tape hover:text-stage-tape disabled:opacity-50"
                     >
                       <svg
                         aria-hidden="true"
@@ -1077,12 +1068,12 @@ function RehearsalRoom({
               )}
               {canAttachResume &&
                 (jobDescription ? (
-                  <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-surfaceRaised py-1 pl-3 pr-1 text-xs text-stage-paper">
+                  <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-stage-sage/50 bg-stage-sheet py-1 pl-3 pr-1 text-xs text-stage-ink">
                     <button
                       type="button"
                       onClick={openJobEditor}
                       title="Edit job description"
-                      className="truncate hover:text-stage-brass"
+                      className="truncate hover:text-stage-tape"
                     >
                       Job description
                     </button>
@@ -1091,7 +1082,7 @@ function RehearsalRoom({
                       onClick={removeJobDescription}
                       aria-label="Remove job description"
                       title="Remove job description"
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-paperMuted transition-colors hover:bg-stage-border hover:text-stage-paper"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-stage-muted transition-colors hover:bg-stage-border hover:text-stage-ink"
                     >
                       <svg
                         aria-hidden="true"
@@ -1110,7 +1101,7 @@ function RehearsalRoom({
                   <button
                     type="button"
                     onClick={openJobEditor}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-paperMuted transition-colors hover:border-stage-brass hover:text-stage-brass"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-stage-border px-3 py-1 text-xs text-stage-muted transition-colors hover:border-stage-tape hover:text-stage-tape"
                   >
                     <svg
                       aria-hidden="true"
@@ -1127,7 +1118,7 @@ function RehearsalRoom({
                     Add job description
                   </button>
                 ))}
-              <span className="ml-auto text-[11px] tabular-nums text-stage-paperMuted">
+              <span className="ml-auto text-[11px] tabular-nums text-stage-muted">
                 {input.length}/{MAX_MESSAGE_LENGTH}
               </span>
               {isLoading ? (
@@ -1142,7 +1133,7 @@ function RehearsalRoom({
                 <button
                   type="submit"
                   disabled={isReadingResume || !input.trim()}
-                  className="shrink-0 rounded-md bg-stage-brass px-4 py-1.5 text-xs font-medium text-stage-bg transition-opacity hover:opacity-90 disabled:opacity-30"
+                  className="shrink-0 rounded-md bg-stage-tape px-4 py-1.5 text-xs font-medium text-stage-wall transition-opacity hover:opacity-90 disabled:opacity-30"
                 >
                   Send
                 </button>
@@ -1162,7 +1153,7 @@ function RehearsalRoom({
           )}
           <p
             id="resume-help"
-            className="mt-2 text-[11px] leading-relaxed text-stage-paperMuted"
+            className="mt-2 text-[11px] leading-relaxed text-stage-muted"
           >
             Enter to send · Shift+Enter for a new line.
             {canAttachResume && !resumeFileName
@@ -1185,14 +1176,14 @@ function RehearsalRoom({
         <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2">
           <button
             onClick={onExit}
-            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-muted hover:border-stage-tape hover:text-stage-tape"
           >
             Start a new rehearsal
           </button>
           <button
             type="button"
             onClick={copyTranscript}
-            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-paperMuted hover:border-stage-brass hover:text-stage-brass"
+            className="rounded-md border border-stage-border px-4 py-1.5 text-xs text-stage-muted hover:border-stage-tape hover:text-stage-tape"
           >
             {copied ? "Copied" : "Copy transcript"}
           </button>
