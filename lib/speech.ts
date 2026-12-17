@@ -141,13 +141,52 @@ export function takeSpeakablePrefix(text: string): {
 
   for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
     // "2. " at the start of a list item is a marker, not the end of a sentence.
+    const plainDot = /^\.\s+$/.test(match[0]);
     const isListMarker =
-      /^\.\s+$/.test(match[0]) &&
-      /(?:^|\s)\d{1,2}$/.test(text.slice(0, match.index));
-    if (isListMarker) continue;
+      plainDot && /(?:^|\s)\d{1,2}$/.test(text.slice(0, match.index));
+    // "e.g. Python" or "Dr. Lee" must not be split into two utterances.
+    const isAbbreviation =
+      plainDot &&
+      /\b(?:e\.g|i\.e|vs|Dr|Mr|Mrs|Ms|U\.S)\.$/i.test(
+        text.slice(0, match.index + 1),
+      );
+    if (isListMarker || isAbbreviation) continue;
 
     cut = match.index + match[0].length;
   }
 
   return { ready: text.slice(0, cut), rest: text.slice(cut) };
+}
+
+/**
+ * Bookkeeping for a spoken reply. `pending` is utterances not finished yet,
+ * `started` that one has begun, `ended` that no more text is coming and
+ * `done` that the finish callback has run.
+ */
+export type SpeechQueue = {
+  pending: number;
+  started: boolean;
+  ended: boolean;
+  done: boolean;
+};
+
+/** A fresh queue; `closed` means nothing is being spoken. */
+export const newSpeechQueue = (closed: boolean): SpeechQueue => ({
+  pending: 0,
+  started: false,
+  ended: closed,
+  done: closed,
+});
+
+/**
+ * Where a queue stands after an utterance ends. `idle`: not speaking any
+ * more (between sentences of a reply still arriving it stays false, so the
+ * screen does not flicker). `finish`: run the finish callback now, once.
+ */
+export function settleQueue(queue: SpeechQueue): {
+  idle: boolean;
+  finish: boolean;
+} {
+  const idle = queue.pending === 0 && !(queue.started && !queue.ended);
+  return { idle, finish: idle && queue.ended && !queue.done };
 }

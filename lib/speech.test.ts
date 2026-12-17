@@ -3,7 +3,9 @@ import {
   cleanForSpeech,
   joinTranscript,
   MAX_SPEECH_CHUNK_CHARS,
+  newSpeechQueue,
   pickVoice,
+  settleQueue,
   splitForSpeech,
   takeSpeakablePrefix,
   voicePhase,
@@ -150,5 +152,57 @@ describe("takeSpeakablePrefix", () => {
     const text = 'He said "Yes!" Then left. Next';
     const { ready, rest } = takeSpeakablePrefix(text);
     expect(ready + rest).toBe(text);
+  });
+});
+
+describe("takeSpeakablePrefix abbreviations", () => {
+  it("does not cut after e.g., i.e. or a title", () => {
+    expect(takeSpeakablePrefix("Name a tool, e.g. Python").ready).toBe("");
+    expect(takeSpeakablePrefix("Ask Dr. Lee").ready).toBe("");
+    expect(takeSpeakablePrefix("Name one, e.g. Python. Then").ready).toBe(
+      "Name one, e.g. Python. ",
+    );
+  });
+});
+
+describe("settleQueue", () => {
+  const queue = (over: Partial<ReturnType<typeof newSpeechQueue>>) => ({
+    ...newSpeechQueue(false),
+    ...over,
+  });
+
+  it("is busy while utterances are pending", () => {
+    expect(settleQueue(queue({ pending: 1, ended: true }))).toEqual({
+      idle: false,
+      finish: false,
+    });
+  });
+
+  it("stays busy between sentences of a reply still arriving", () => {
+    expect(settleQueue(queue({ started: true }))).toEqual({
+      idle: false,
+      finish: false,
+    });
+  });
+
+  it("finishes once when the reply has ended and nothing is pending", () => {
+    expect(settleQueue(queue({ started: true, ended: true }))).toEqual({
+      idle: true,
+      finish: true,
+    });
+    expect(
+      settleQueue(queue({ started: true, ended: true, done: true })).finish,
+    ).toBe(false);
+  });
+
+  it("finishes straight away when there was nothing to say", () => {
+    expect(settleQueue(queue({ ended: true })).finish).toBe(true);
+  });
+
+  it("never finishes a closed (stopped) queue", () => {
+    expect(settleQueue(newSpeechQueue(true))).toEqual({
+      idle: true,
+      finish: false,
+    });
   });
 });

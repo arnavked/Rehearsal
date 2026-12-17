@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cleanForSpeech,
   joinTranscript,
+  newSpeechQueue,
   pickVoice,
+  settleQueue,
   splitForSpeech,
+  type SpeechQueue,
 } from "@/lib/speech";
 
 // The Web Speech recognition API is not in TypeScript's DOM types yet (and is
@@ -112,39 +115,26 @@ export function useVoice({
 
   const stopSpeaking = useCallback(() => {
     speakTokenRef.current += 1;
-    queueRef.current = {
-      pending: 0,
-      started: false,
-      ended: true,
-      done: true,
-    };
+    queueRef.current = newSpeechQueue(true);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setSpeaking(false);
   }, []);
 
   // Speech is a queue so a reply can be spoken sentence by sentence while it is
-  // still being written. `pending` counts utterances not finished yet, and
-  // `ended` says no more text is coming.
-  const queueRef = useRef<{
-    pending: number;
-    started: boolean;
-    ended: boolean;
-    done: boolean;
-    onDone?: () => void;
-  }>({ pending: 0, started: false, ended: true, done: true });
+  // still being written.
+  const queueRef = useRef<SpeechQueue & { onDone?: () => void }>(
+    newSpeechQueue(true),
+  );
 
   const settleSpeech = useCallback((token: number) => {
     if (token !== speakTokenRef.current) return;
 
     const queue = queueRef.current;
-    if (queue.pending > 0) return;
-
-    // Between sentences of a reply that is still arriving, stay "speaking"
-    // instead of flickering to idle each time speech catches up with the text.
-    if (queue.started && !queue.ended) return;
+    const { idle, finish } = settleQueue(queue);
+    if (!idle) return;
 
     setSpeaking(false);
-    if (queue.ended && !queue.done) {
+    if (finish) {
       queue.done = true;
       queue.onDone?.();
     }
@@ -154,12 +144,7 @@ export function useVoice({
   const beginSpeech = useCallback(() => {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     speakTokenRef.current += 1;
-    queueRef.current = {
-      pending: 0,
-      started: false,
-      ended: false,
-      done: false,
-    };
+    queueRef.current = newSpeechQueue(false);
     setSpeaking(false);
   }, []);
 
@@ -219,16 +204,6 @@ export function useVoice({
       settleSpeech(speakTokenRef.current);
     },
     [settleSpeech],
-  );
-
-  /** Speaks a complete piece of text. */
-  const speak = useCallback(
-    (text: string, onDone?: () => void) => {
-      beginSpeech();
-      enqueueSpeech(text);
-      finishSpeech(onDone);
-    },
-    [beginSpeech, enqueueSpeech, finishSpeech],
   );
 
   /** Returns the speaking time (ms) heard since the last call, then resets. */
@@ -344,7 +319,6 @@ export function useVoice({
     startListening,
     stopListening,
     takeDictationMs,
-    speak,
     beginSpeech,
     enqueueSpeech,
     finishSpeech,
