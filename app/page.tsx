@@ -156,6 +156,8 @@ function Header() {
   );
 }
 
+const portrait = (id: string) => `url(/personas/${id}.webp)`;
+
 function CastingGrid({ onSelect }: { onSelect: (p: Persona) => void }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -176,36 +178,43 @@ function CastingGrid({ onSelect }: { onSelect: (p: Persona) => void }) {
               <button
                 onClick={() => onSelect(p)}
                 aria-label={`Rehearse with ${p.name}, ${p.tag}`}
-                className="group block w-full border-t border-stage-border py-6 text-left"
+                className="group flex w-full gap-4 border-t border-stage-border py-6 text-left sm:gap-6"
               >
-                <span className="flex items-baseline justify-between gap-4">
-                  <span className="font-display text-4xl font-bold leading-none text-stage-ink sm:text-5xl">
-                    {p.name}
-                  </span>
-                  <span className="shrink-0 text-sm text-stage-muted">
-                    {p.tag}
-                  </span>
-                </span>
-                <span className="mt-2 flex items-baseline justify-between gap-4 text-sm text-stage-muted">
-                  {p.role}
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 font-semibold text-stage-tape"
-                  >
-                    Start
-                  </span>
-                </span>
-                <span className="mt-3 block max-w-md italic leading-relaxed text-stage-ink">
-                  {p.cardLine}
-                </span>
                 <span
                   aria-hidden="true"
-                  className="tape mt-5 block h-1.5"
-                  style={{
-                    backgroundColor: p.tape,
-                    animationDelay: `${index * 90}ms`,
-                  }}
+                  className="h-16 w-16 shrink-0 rounded-full bg-stage-sheet bg-cover bg-center sm:h-24 sm:w-24"
+                  style={{ backgroundImage: portrait(p.id) }}
                 />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-4">
+                    <span className="font-display text-4xl font-bold leading-none text-stage-ink sm:text-5xl">
+                      {p.name}
+                    </span>
+                    <span className="shrink-0 text-sm text-stage-muted">
+                      {p.tag}
+                    </span>
+                  </span>
+                  <span className="mt-2 flex items-baseline justify-between gap-4 text-sm text-stage-muted">
+                    {p.role}
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 font-semibold text-stage-tape"
+                    >
+                      Start
+                    </span>
+                  </span>
+                  <span className="mt-3 block max-w-md italic leading-relaxed text-stage-ink">
+                    {p.cardLine}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="tape mt-5 block h-1.5"
+                    style={{
+                      backgroundColor: p.tape,
+                      animationDelay: `${index * 90}ms`,
+                    }}
+                  />
+                </span>
               </button>
             </li>
           ))}
@@ -361,10 +370,10 @@ function CallStage({
         >
           {initials}
         </span>
-        {/* Covers the initials once public/personas/<id>.jpg exists. */}
+        {/* Covers the initials once public/personas/<id>.webp exists. */}
         <div
           className="absolute inset-0 rounded-full bg-cover bg-center"
-          style={{ backgroundImage: `url(/personas/${persona.id}.jpg)` }}
+          style={{ backgroundImage: portrait(persona.id) }}
         />
         {phase === "speaking" && (
           <div
