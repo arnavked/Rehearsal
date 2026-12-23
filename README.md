@@ -128,7 +128,8 @@ Use the **Chat | Voice** switch at the top of the rehearsal room.
   interviewer starts talking as soon as the first sentence is ready instead of
   after the whole reply. Tap the mic to
   pause it or to skip ahead and answer, use **Send now** to send immediately, or
-  type in the box instead.
+  type in the box instead. The person is shown as on a video call; add their
+  portraits as described in `public/personas/README.md`.
 
 Voice runs in the browser with the Web Speech API, so it needs no extra API key
 or server code. Each interviewer gets a consistent voice from the English voices

@@ -320,6 +320,71 @@ function VoicePanel({
   );
 }
 
+/** Voice mode: the person shown large, like the other side of a video call. */
+function CallStage({
+  persona,
+  phase,
+  compact,
+}: {
+  persona: Persona;
+  phase: ReturnType<typeof voicePhase>;
+  compact: boolean;
+}) {
+  const ring =
+    phase === "speaking"
+      ? persona.tape
+      : phase === "listening"
+        ? "#B83A2B"
+        : "#CBD0C8";
+  const initials = persona.name
+    .split(" ")
+    .map((part) => part[0])
+    .join("");
+
+  return (
+    <div
+      className={`flex items-center justify-center rounded-sm border border-stage-border bg-stage-page ${
+        compact
+          ? "mb-3 shrink-0 gap-4 p-3"
+          : "min-h-0 flex-1 flex-col gap-4 overflow-hidden p-6"
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className={`relative flex shrink-0 items-center justify-center rounded-full border-4 transition-colors ${
+          compact ? "h-16 w-16" : "h-40 w-40 sm:h-56 sm:w-56"
+        } ${phase === "thinking" ? "opacity-60" : ""}`}
+        style={{ borderColor: ring }}
+      >
+        <span
+          className={`font-display font-bold text-stage-ink ${compact ? "text-xl" : "text-6xl"}`}
+        >
+          {initials}
+        </span>
+        {/* Covers the initials once public/personas/<id>.jpg exists. */}
+        <div
+          className="absolute inset-0 rounded-full bg-cover bg-center"
+          style={{ backgroundImage: `url(/personas/${persona.id}.jpg)` }}
+        />
+        {phase === "speaking" && (
+          <div
+            className="absolute -inset-3 animate-pulse rounded-full border-2"
+            style={{ borderColor: ring }}
+          />
+        )}
+      </div>
+      <div className={compact ? "" : "text-center"}>
+        <p className="font-display text-2xl font-bold text-stage-ink">
+          {persona.name}
+        </p>
+        <p className="text-sm text-stage-muted">
+          {persona.role} · AI character
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function JobDescriptionPanel({
   name,
   draft,
@@ -621,7 +686,7 @@ function RehearsalRoom({
   useEffect(() => {
     const element = transcriptRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [messages, isLoading, ended]);
+  }, [messages, isLoading, ended, voiceMode, captions]);
 
   async function sendText(raw: string) {
     const text = raw.trim();
@@ -774,8 +839,8 @@ function RehearsalRoom({
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
-      <div className="flex items-center justify-between gap-3 pb-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+        <div className="w-full min-w-0 sm:w-auto">
           <button
             onClick={onExit}
             className="text-xs text-stage-muted transition-colors hover:text-stage-tape"
@@ -834,9 +899,15 @@ function RehearsalRoom({
         )}
       </div>
 
+      {voiceMode && !ended && (
+        <CallStage persona={persona} phase={phase} compact={captions} />
+      )}
+
       <div
         ref={transcriptRef}
-        className="script-scroll min-h-0 flex-1 divide-y divide-stage-border overflow-y-auto rounded-sm border border-stage-border bg-stage-page px-4 sm:px-6"
+        className={`script-scroll min-h-0 flex-1 divide-y divide-stage-border overflow-y-auto rounded-sm border border-stage-border bg-stage-page px-4 sm:px-6 ${
+          voiceMode && !captions && !ended ? "hidden" : ""
+        }`}
         role="region"
         aria-label="Rehearsal conversation"
         aria-busy={isLoading}
@@ -845,8 +916,6 @@ function RehearsalRoom({
           const isUser = m.role === "user";
           const isCoach = ended && coachMessageIds.has(m.id);
           const label = isUser ? "You" : isCoach ? "Coach" : firstName;
-          // In voice mode you listen instead of reading, unless captions are on.
-          const hideText = voiceMode && !captions && !ended && !isUser;
           const cue = isCoach ? "#1F4FD8" : isUser ? "#1D2421" : persona.tape;
 
           return (
@@ -867,13 +936,7 @@ function RehearsalRoom({
                   isCoach ? "border-l-2 border-stage-tape pl-4" : ""
                 }`}
               >
-                {hideText ? (
-                  <span className="italic text-stage-muted">
-                    Spoken reply — turn on captions to read it
-                  </span>
-                ) : (
-                  getMessageText(m)
-                )}
+                {getMessageText(m)}
               </div>
             </div>
           );
